@@ -701,7 +701,7 @@ function ArchiveModal({ archivedMonths, getArchivedTransactions, onClose }: {
           padding: "20px 24px 16px", borderBottom: "1px solid var(--border)", flexShrink: 0,
         }}>
           <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-            <span style={{ fontSize: 18 }}>📦</span>
+            <span style={{ fontSize: 18 }}>&#x1F4E6;</span>
             <span style={{ fontSize: 15, fontWeight: 700, color: "var(--text)" }}>Arsip Transaksi</span>
           </div>
           <button type="button" onClick={onClose} style={{
@@ -770,3 +770,4 @@ function ArchiveModal({ archivedMonths, getArchivedTransactions, onClose }: {
     </div>
   );
 }
+

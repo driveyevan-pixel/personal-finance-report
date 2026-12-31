@@ -27,10 +27,10 @@ const CATEGORIES: Record<TxType, string[]> = {
   expense: ["Makanan", "Transport", "Belanja", "Hiburan", "Kesehatan", "Lainnya"],
 };
 
-const CAT_EMOJI: Record<string, string> = {
-  Gaji: "ðŸ’¼", Bonus: "â­", Investasi: "ðŸ“ˆ", Allowance: "ðŸŽ",
-  Business: "ðŸ¢", Gift: "ðŸŽ€", Lainnya: "â€¢â€¢â€¢",
-  Makanan: "ðŸœ", Transport: "ðŸš—", Belanja: "ðŸ›’", Hiburan: "ðŸŽ®", Kesehatan: "ðŸ’Š",
+const CAT_ICON: Record<string, string> = {
+  Gaji: "G", Bonus: "B", Investasi: "Inv", Allowance: "All",
+  Business: "Biz", Gift: "Gift", Lainnya: "...",
+  Makanan: "Mk", Transport: "Tr", Belanja: "Bl", Hiburan: "Hi", Kesehatan: "Ks",
 };
 
 const monthKey = (iso: string) => iso.slice(0, 7);
@@ -710,7 +710,7 @@ function TambahTab({ txType, setTxType, amount, setAmount, category, setCategory
                 cursor: "pointer",
                 boxShadow: category === c ? `0 2px 8px rgba(217,107,39,0.15)` : M.shadow,
               }}>
-                <span style={{ fontSize: 24 }}>{CAT_EMOJI[c] ?? "â€¢â€¢â€¢"}</span>
+                <span style={{ fontSize: 13, fontWeight: 700, color: category === c ? M.accent : M.muted }}>{CAT_ICON[c] ?? c.slice(0,2)}</span>
                 <span style={{ fontSize: 12, color: category === c ? M.accent : M.text2, fontWeight: 600 }}>{c}</span>
               </button>
             ))}
@@ -916,3 +916,6 @@ function MobileArchiveModal({ archivedMonths, getArchivedTransactions, onClose, 
     </div>
   );
 }
+
+
+
