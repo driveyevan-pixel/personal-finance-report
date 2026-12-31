@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import { useEffect, useState } from "react";
 import { AiAssistantCard } from "./AiAssistantCard";
@@ -27,11 +27,24 @@ const CATEGORIES: Record<TxType, string[]> = {
   expense: ["Makanan", "Transport", "Belanja", "Hiburan", "Kesehatan", "Lainnya"],
 };
 
-const CAT_ICON: Record<string, string> = {
-  Gaji: "G", Bonus: "B", Investasi: "Inv", Allowance: "All",
-  Business: "Biz", Gift: "Gift", Lainnya: "...",
-  Makanan: "Mk", Transport: "Tr", Belanja: "Bl", Hiburan: "Hi", Kesehatan: "Ks",
-};
+function CatIcon({ name, color }: { name: string; color: string }) {
+  const s = { width: 22, height: 22 };
+  const p = { fill: "none", stroke: color, strokeWidth: 1.8, strokeLinecap: "round" as const, strokeLinejoin: "round" as const };
+  switch (name) {
+    case "Makanan": return <svg {...s} viewBox="0 0 24 24"><path {...p} d="M18 8h1a4 4 0 0 1 0 8h-1"/><path {...p} d="M2 8h16v9a4 4 0 0 1-4 4H6a4 4 0 0 1-4-4V8z"/><line {...p} x1="6" y1="1" x2="6" y2="4"/><line {...p} x1="10" y1="1" x2="10" y2="4"/><line {...p} x1="14" y1="1" x2="14" y2="4"/></svg>;
+    case "Transport": return <svg {...s} viewBox="0 0 24 24"><rect {...p} x="1" y="3" width="15" height="13" rx="2"/><path {...p} d="M16 8h4l3 3v5h-7V8z"/><circle {...p} cx="5.5" cy="18.5" r="2.5"/><circle {...p} cx="18.5" cy="18.5" r="2.5"/></svg>;
+    case "Belanja": return <svg {...s} viewBox="0 0 24 24"><path {...p} d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><line {...p} x1="3" y1="6" x2="21" y2="6"/><path {...p} d="M16 10a4 4 0 0 1-8 0"/></svg>;
+    case "Hiburan": return <svg {...s} viewBox="0 0 24 24"><polygon {...p} points="23 7 16 12 23 17 23 7"/><rect {...p} x="1" y="5" width="15" height="14" rx="2"/></svg>;
+    case "Kesehatan": return <svg {...s} viewBox="0 0 24 24"><path {...p} d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>;
+    case "Gaji": return <svg {...s} viewBox="0 0 24 24"><rect {...p} x="2" y="7" width="20" height="14" rx="2"/><path {...p} d="M16 7V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v2"/><line {...p} x1="12" y1="12" x2="12" y2="16"/><line {...p} x1="10" y1="14" x2="14" y2="14"/></svg>;
+    case "Bonus": return <svg {...s} viewBox="0 0 24 24"><polygon {...p} points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>;
+    case "Investasi": return <svg {...s} viewBox="0 0 24 24"><polyline {...p} points="23 6 13.5 15.5 8.5 10.5 1 18"/><polyline {...p} points="17 6 23 6 23 12"/></svg>;
+    case "Allowance": return <svg {...s} viewBox="0 0 24 24"><path {...p} d="M20 12V22H4V12"/><path {...p} d="M22 7H2v5h20V7z"/><path {...p} d="M12 22V7"/><path {...p} d="M12 7H7.5a2.5 2.5 0 0 1 0-5C11 2 12 7 12 7z"/><path {...p} d="M12 7h4.5a2.5 2.5 0 0 0 0-5C13 2 12 7 12 7z"/></svg>;
+    case "Business": return <svg {...s} viewBox="0 0 24 24"><path {...p} d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline {...p} points="9 22 9 12 15 12 15 22"/></svg>;
+    case "Gift": return <svg {...s} viewBox="0 0 24 24"><path {...p} d="M20 12v10H4V12"/><path {...p} d="M22 7H2v5h20V7z"/><path {...p} d="M12 22V7"/><path {...p} d="M12 7H7.5a2.5 2.5 0 0 1 0-5C11 2 12 7 12 7z"/><path {...p} d="M12 7h4.5a2.5 2.5 0 0 0 0-5C13 2 12 7 12 7z"/></svg>;
+    default: return <svg {...s} viewBox="0 0 24 24"><circle {...p} cx="12" cy="12" r="10"/><line {...p} x1="12" y1="8" x2="12" y2="12"/><line {...p} x1="12" y1="16" x2="12.01" y2="16"/></svg>;
+  }
+}
 
 const monthKey = (iso: string) => iso.slice(0, 7);
 
@@ -710,7 +723,7 @@ function TambahTab({ txType, setTxType, amount, setAmount, category, setCategory
                 cursor: "pointer",
                 boxShadow: category === c ? `0 2px 8px rgba(217,107,39,0.15)` : M.shadow,
               }}>
-                <span style={{ fontSize: 13, fontWeight: 700, color: category === c ? M.accent : M.muted }}>{CAT_ICON[c] ?? c.slice(0,2)}</span>
+                <CatIcon name={c} color={category === c ? M.accent : M.muted} />
                 <span style={{ fontSize: 12, color: category === c ? M.accent : M.text2, fontWeight: 600 }}>{c}</span>
               </button>
             ))}
@@ -745,7 +758,7 @@ function AnalisisTab({ theme, period, months, setPeriod, summary, transactions, 
               fontSize: 12, padding: "7px 12px", borderRadius: 10,
               backgroundColor: M.surface, border: `1px solid ${M.border}`,
               color: M.text2, cursor: "pointer", fontWeight: 500,
-            }}>ðŸ“¦ Arsip</button>
+            }}>&#x1F4E6; Arsip</button>
           )}
           <button type="button" onClick={() => onArchive(period)} style={{
             fontSize: 12, padding: "7px 12px", borderRadius: 10,
@@ -846,7 +859,7 @@ function MobileArchiveModal({ archivedMonths, getArchivedTransactions, onClose, 
           </svg>
         </button>
         <span style={{ fontSize: 16, fontWeight: 700, color: M.text }}>
-          {selectedMonth ? fmtMonthM(selectedMonth) : "📦 Arsip Transaksi"}
+          {selectedMonth ? fmtMonthM(selectedMonth) : "&#x1F4E6; Arsip Transaksi"}
         </span>
         <button type="button" onClick={onClose} style={{
           width: 34, height: 34, borderRadius: 99, border: `1px solid ${M.border}`,

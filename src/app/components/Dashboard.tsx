@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import { useEffect, useRef, useState } from "react";
 import {
@@ -476,7 +476,7 @@ function HistoryCard({ allTransactions, period, months, onPeriodChange, onEdit, 
               fontSize: 11, padding: "5px 10px", borderRadius: 8,
               backgroundColor: "var(--surface)", border: "1px solid var(--border)",
               color: "var(--text2)", cursor: "pointer", fontWeight: 500,
-            }}>ðŸ“¦ Arsip</button>
+            }}>&#x1F4E6; Arsip</button>
           )}
           <button type="button" onClick={() => onArchive(period)} style={{
             fontSize: 11, padding: "5px 10px", borderRadius: 8,
