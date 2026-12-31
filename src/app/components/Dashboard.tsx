@@ -60,7 +60,8 @@ export default function Dashboard() {
 
   /* eslint-disable react-hooks/set-state-in-effect */
   useEffect(() => {
-    const d = new Date().toISOString().split("T")[0];
+    const now = new Date();
+    const d = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
     setDate(d);
     setPeriod(monthKey(d));
     setMonths(monthsList());
@@ -81,7 +82,8 @@ export default function Dashboard() {
     setAmount("");
     setCategory("");
     setNote("");
-    setDate(new Date().toISOString().split("T")[0]);
+    const _now = new Date();
+    setDate(`${_now.getFullYear()}-${String(_now.getMonth() + 1).padStart(2, "0")}-${String(_now.getDate()).padStart(2, "0")}`);
     setFormError("");
   };
 

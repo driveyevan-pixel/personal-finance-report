@@ -97,7 +97,8 @@ export default function MobileDashboard() {
   const [showArchive, setShowArchive] = useState(false);
 
   useEffect(() => {
-    const d = new Date().toISOString().split("T")[0];
+    const now = new Date();
+    const d = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
     setDate(d);
     setPeriod(monthKey(d));
     setMonths(monthsList());
@@ -113,7 +114,7 @@ export default function MobileDashboard() {
 
   const resetForm = () => {
     setEditingId(null); setTxType("expense");
-    setAmount(""); setCategory(""); setNote(""); setDate(new Date().toISOString().split("T")[0]); setFormError("");
+    setAmount(""); setCategory(""); setNote(""); const _n = new Date(); setDate(`${_n.getFullYear()}-${String(_n.getMonth() + 1).padStart(2, "0")}-${String(_n.getDate()).padStart(2, "0")}`); setFormError("");
   };
 
   const submit = (e: React.FormEvent) => {
