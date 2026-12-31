@@ -39,3 +39,10 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# build logs
+build_out*.txt
+build_result.txt
+stderr.txt
+stdout.txt
+run_build.bat
