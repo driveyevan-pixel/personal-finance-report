@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import { useEffect, useState } from "react";
 import { AiAssistantCard } from "./AiAssistantCard";
@@ -20,7 +20,7 @@ import {
 import { useTransactions } from "../hooks/useTransactions";
 import type { TransactionInput } from "../hooks/useTransactions";
 
-// ─── Constants ────────────────────────────────────────────────────────────────
+// â”€â”€â”€ Constants â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 const CATEGORIES: Record<TxType, string[]> = {
   income: ["Gaji", "Bonus", "Investasi", "Allowance", "Business", "Gift", "Lainnya"],
@@ -28,14 +28,14 @@ const CATEGORIES: Record<TxType, string[]> = {
 };
 
 const CAT_EMOJI: Record<string, string> = {
-  Gaji: "💼", Bonus: "⭐", Investasi: "📈", Allowance: "🎁",
-  Business: "🏢", Gift: "🎀", Lainnya: "•••",
-  Makanan: "🍜", Transport: "🚗", Belanja: "🛒", Hiburan: "🎮", Kesehatan: "💊",
+  Gaji: "ðŸ’¼", Bonus: "â­", Investasi: "ðŸ“ˆ", Allowance: "ðŸŽ",
+  Business: "ðŸ¢", Gift: "ðŸŽ€", Lainnya: "â€¢â€¢â€¢",
+  Makanan: "ðŸœ", Transport: "ðŸš—", Belanja: "ðŸ›’", Hiburan: "ðŸŽ®", Kesehatan: "ðŸ’Š",
 };
 
 const monthKey = (iso: string) => iso.slice(0, 7);
 
-// Theme-aware mobile palette — called with current theme each render
+// Theme-aware mobile palette â€” called with current theme each render
 function getM(theme: "light" | "dark") {
   const dark = theme === "dark";
   return {
@@ -64,11 +64,11 @@ function getM(theme: "light" | "dark") {
 
 type Tab = "home" | "tambah" | "analisis";
 
-// ─── Root ─────────────────────────────────────────────────────────────────────
+// â”€â”€â”€ Root â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 export default function MobileDashboard() {
   const { theme, toggleTheme } = useTheme();
-  const { transactions, addTransaction, updateTransaction, removeTransaction } = useTransactions();
+  const { transactions, archivedMonths, addTransaction, updateTransaction, removeTransaction, archiveMonth, getArchivedTransactions } = useTransactions();
   const [activeTab, setActiveTab] = useState<Tab>("home");
   const [period, setPeriod] = useState("");
   const [months, setMonths] = useState<MonthOption[]>([]);
@@ -81,6 +81,7 @@ export default function MobileDashboard() {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [mounted, setMounted] = useState(false);
   const [todayLabel, setTodayLabel] = useState("");
+  const [showArchive, setShowArchive] = useState(false);
 
   useEffect(() => {
     const d = new Date().toISOString().split("T")[0];
@@ -140,7 +141,7 @@ export default function MobileDashboard() {
 
   return (
     <div style={{ minHeight: "100vh", backgroundColor: M.bg, color: M.text }}>
-      {/* ── Scrollable page content ── */}
+      {/* â”€â”€ Scrollable page content â”€â”€ */}
       <div style={{ paddingBottom: 96 /* pb-24 = 6rem */ }}>
 
         {activeTab === "home" && (
@@ -170,18 +171,34 @@ export default function MobileDashboard() {
             theme={theme} period={period} months={months} setPeriod={setPeriod}
             summary={summary} transactions={transactions}
             onEdit={startEdit} onRemove={remove}
+            archivedMonths={archivedMonths}
+            onArchive={(month) => {
+              if (confirm(`Arsipkan semua transaksi ${month}? Bulan ini akan direset ke 0.`)) {
+                void archiveMonth(month);
+              }
+            }}
+            onShowArchive={() => setShowArchive(true)}
           />
         )}
 
       </div>
 
-      {/* ── Bottom Nav — fixed, always visible ── */}
+      {/* â”€â”€ Bottom Nav â€” fixed, always visible â”€â”€ */}
       <BottomNav activeTab={activeTab} onTabChange={switchTab} theme={theme} />
+
+      {showArchive && (
+        <MobileArchiveModal
+          archivedMonths={archivedMonths}
+          getArchivedTransactions={getArchivedTransactions}
+          onClose={() => setShowArchive(false)}
+          theme={theme}
+        />
+      )}
     </div>
   );
 }
 
-// ─── Bottom Nav ───────────────────────────────────────────────────────────────
+// â”€â”€â”€ Bottom Nav â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 function BottomNav({ activeTab, onTabChange, theme }: {
   activeTab: Tab; onTabChange: (t: Tab) => void; theme: "light" | "dark";
@@ -261,7 +278,7 @@ function BottomNav({ activeTab, onTabChange, theme }: {
               backgroundColor: "transparent",
             }}
           >
-            {/* Icon — with pill bg for non-CTA active state */}
+            {/* Icon â€” with pill bg for non-CTA active state */}
             {isCta ? (
               icon(active)
             ) : (
@@ -286,7 +303,7 @@ function BottomNav({ activeTab, onTabChange, theme }: {
   );
 }
 
-// ─── HOME tab ─────────────────────────────────────────────────────────────────
+// â”€â”€â”€ HOME tab â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 type SummaryShape = ReturnType<typeof useMonthlySummary>;
 
@@ -332,25 +349,25 @@ function HomeTab({ theme, toggleTheme, todayLabel, summary, transactions, onEdit
 
       <div style={{ padding: "0 16px" }}>
 
-        {/* Summary cards — 2 col */}
+        {/* Summary cards â€” 2 col */}
         <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10, marginBottom: 10 }}>
           <MiniCard theme={theme}
             label="Pemasukan" value={toRupiah(summary.income)}
             change={summary.prevIncome > 0
-              ? `▲ ${Math.abs(Math.round(((summary.income - summary.prevIncome) / summary.prevIncome) * 100))}%`
+              ? `â–² ${Math.abs(Math.round(((summary.income - summary.prevIncome) / summary.prevIncome) * 100))}%`
               : undefined}
             variant="income"
           />
           <MiniCard theme={theme}
             label="Pengeluaran" value={toRupiah(summary.expense)}
             change={summary.prevExpense > 0
-              ? `▲ ${Math.abs(Math.round(((summary.expense - summary.prevExpense) / summary.prevExpense) * 100))}%`
+              ? `â–² ${Math.abs(Math.round(((summary.expense - summary.prevExpense) / summary.prevExpense) * 100))}%`
               : undefined}
             variant="expense"
           />
         </div>
 
-        {/* Saldo card — dark brown */}
+        {/* Saldo card â€” dark brown */}
         <BalanceCard theme={theme} value={toRupiah(summary.balance)} />
 
         {/* Chart */}
@@ -362,7 +379,7 @@ function HomeTab({ theme, toggleTheme, todayLabel, summary, transactions, onEdit
         <div style={{ marginTop: 20 }}>
           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 12 }}>
             <span style={{ fontSize: 15, fontWeight: 700, color: M.text }}>Transaksi Terbaru</span>
-            <span style={{ fontSize: 12, color: M.accent, fontWeight: 600 }}>Lihat Semua →</span>
+            <span style={{ fontSize: 12, color: M.accent, fontWeight: 600 }}>Lihat Semua â†’</span>
           </div>
           {summary.recent.length === 0 ? (
             <div style={{
@@ -382,7 +399,7 @@ function HomeTab({ theme, toggleTheme, todayLabel, summary, transactions, onEdit
   );
 }
 
-// ─── Mini summary card ────────────────────────────────────────────────────────
+// â”€â”€â”€ Mini summary card â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 function MiniCard({ label, value, change, variant, theme }: {
   label: string; value: string; change?: string; variant: "income" | "expense"; theme: "light" | "dark";
@@ -422,7 +439,7 @@ function MiniCard({ label, value, change, variant, theme }: {
   );
 }
 
-// ─── Balance card ─────────────────────────────────────────────────────────────
+// â”€â”€â”€ Balance card â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 function BalanceCard({ value, theme }: { value: string; theme: "light" | "dark" }) {
   const M = getM(theme);
@@ -451,12 +468,12 @@ function BalanceCard({ value, theme }: { value: string; theme: "light" | "dark" 
         fontSize: 11, fontWeight: 600,
         color: "rgba(255,255,255,0.9)", backgroundColor: "rgba(255,255,255,0.15)",
         padding: "4px 10px", borderRadius: 99,
-      }}>↑ 4%</span>
+      }}>â†‘ 4%</span>
     </div>
   );
 }
 
-// ─── Transaction row ──────────────────────────────────────────────────────────
+// â”€â”€â”€ Transaction row â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 function TxRow({ tx, onEdit, onRemove, theme }: {
   tx: Transaction; onEdit: (tx: Transaction) => void; onRemove: (id: string) => void; theme: "light" | "dark";
@@ -477,7 +494,7 @@ function TxRow({ tx, onEdit, onRemove, theme }: {
         fontSize: 13, fontWeight: 700, fontVariantNumeric: "tabular-nums", flexShrink: 0,
         color: tx.type === "income" ? M.income : M.expense,
       }}>
-        {tx.type === "income" ? "+" : "−"}{toRupiah(tx.amount)}
+        {tx.type === "income" ? "+" : "âˆ’"}{toRupiah(tx.amount)}
       </span>
       <button type="button" onClick={() => onEdit(tx)} style={{
         fontSize: 11, padding: "4px 8px", borderRadius: 7, flexShrink: 0,
@@ -493,7 +510,7 @@ function TxRow({ tx, onEdit, onRemove, theme }: {
   );
 }
 
-// ─── TAMBAH tab ───────────────────────────────────────────────────────────────
+// â”€â”€â”€ TAMBAH tab â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 function TambahTab({ txType, setTxType, amount, setAmount, category, setCategory,
   note, setNote, date, setDate, error, submit, editingId, onCancel, theme }: {
@@ -550,7 +567,7 @@ function TambahTab({ txType, setTxType, amount, setAmount, category, setCategory
 
       <form onSubmit={submit} style={{ padding: "0 16px", display: "flex", flexDirection: "column", gap: 12 }}>
 
-        {/* Type toggle — 2 big buttons */}
+        {/* Type toggle â€” 2 big buttons */}
         <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
           {(["income", "expense"] as TxType[]).map((t) => {
             const active = txType === t;
@@ -693,7 +710,7 @@ function TambahTab({ txType, setTxType, amount, setAmount, category, setCategory
                 cursor: "pointer",
                 boxShadow: category === c ? `0 2px 8px rgba(217,107,39,0.15)` : M.shadow,
               }}>
-                <span style={{ fontSize: 24 }}>{CAT_EMOJI[c] ?? "•••"}</span>
+                <span style={{ fontSize: 24 }}>{CAT_EMOJI[c] ?? "â€¢â€¢â€¢"}</span>
                 <span style={{ fontSize: 12, color: category === c ? M.accent : M.text2, fontWeight: 600 }}>{c}</span>
               </button>
             ))}
@@ -705,19 +722,38 @@ function TambahTab({ txType, setTxType, amount, setAmount, category, setCategory
   );
 }
 
-// ─── ANALISIS tab ─────────────────────────────────────────────────────────────
+// â”€â”€â”€ ANALISIS tab â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
-function AnalisisTab({ theme, period, months, setPeriod, summary, transactions, onEdit, onRemove }: {
+function AnalisisTab({ theme, period, months, setPeriod, summary, transactions, onEdit, onRemove, archivedMonths, onArchive, onShowArchive }: {
   theme: "light" | "dark"; period: string; months: MonthOption[];
   setPeriod: (v: string) => void; summary: SummaryShape; transactions: Transaction[];
   onEdit: (tx: Transaction) => void; onRemove: (id: string) => void;
+  archivedMonths: string[];
+  onArchive: (month: string) => void;
+  onShowArchive: () => void;
 }) {
   const M = getM(theme);
   const monthTxs = summary.monthTxs.slice().sort((a, b) => b.date.localeCompare(a.date));
 
   return (
     <div style={{ padding: "20px 16px" }}>
-      <p style={{ fontSize: 16, fontWeight: 700, color: M.text, marginBottom: 16 }}>Analisis</p>
+      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 16 }}>
+        <p style={{ fontSize: 16, fontWeight: 700, color: M.text }}>Analisis</p>
+        <div style={{ display: "flex", gap: 8 }}>
+          {archivedMonths.length > 0 && (
+            <button type="button" onClick={onShowArchive} style={{
+              fontSize: 12, padding: "7px 12px", borderRadius: 10,
+              backgroundColor: M.surface, border: `1px solid ${M.border}`,
+              color: M.text2, cursor: "pointer", fontWeight: 500,
+            }}>ðŸ“¦ Arsip</button>
+          )}
+          <button type="button" onClick={() => onArchive(period)} style={{
+            fontSize: 12, padding: "7px 12px", borderRadius: 10,
+            backgroundColor: M.expense, border: "none",
+            color: "#fff", cursor: "pointer", fontWeight: 600,
+          }}>Reset Bulan</button>
+        </div>
+      </div>
 
       <div style={{ marginBottom: 14 }}>
         <ExpensesCategoryCard
@@ -753,6 +789,129 @@ function AnalisisTab({ theme, period, months, setPeriod, summary, transactions, 
         ) : monthTxs.map((tx) => (
           <TxRow key={tx.id} tx={tx} theme={theme} onEdit={onEdit} onRemove={onRemove} />
         ))}
+      </div>
+    </div>
+  );
+}
+
+// ─── Mobile Archive Modal ─────────────────────────────────────────────────────
+
+const MONTH_NAMES_M = ["Januari","Februari","Maret","April","Mei","Juni","Juli","Agustus","September","Oktober","November","Desember"];
+
+function fmtMonthM(ym: string) {
+  const [y, m] = ym.split("-");
+  return `${MONTH_NAMES_M[Number(m) - 1]} ${y}`;
+}
+
+function MobileArchiveModal({ archivedMonths, getArchivedTransactions, onClose, theme }: {
+  archivedMonths: string[];
+  getArchivedTransactions: (month: string) => Promise<Transaction[]>;
+  onClose: () => void;
+  theme: "light" | "dark";
+}) {
+  const M = getM(theme);
+  const [selectedMonth, setSelectedMonth] = useState<string | null>(null);
+  const [archivedTxs, setArchivedTxs] = useState<Transaction[]>([]);
+  const [loadingTxs, setLoadingTxs] = useState(false);
+
+  const selectMonth = async (month: string) => {
+    setSelectedMonth(month);
+    setLoadingTxs(true);
+    const txs = await getArchivedTransactions(month);
+    setArchivedTxs(txs);
+    setLoadingTxs(false);
+  };
+
+  const income = archivedTxs.filter((t) => t.type === "income").reduce((a, b) => a + b.amount, 0);
+  const expense = archivedTxs.filter((t) => t.type === "expense").reduce((a, b) => a + b.amount, 0);
+
+  return (
+    <div style={{
+      position: "fixed", inset: 0, zIndex: 100,
+      backgroundColor: M.bg, display: "flex", flexDirection: "column",
+    }}>
+      {/* Header */}
+      <div style={{
+        display: "flex", alignItems: "center", justifyContent: "space-between",
+        padding: "16px 16px 12px", borderBottom: `1px solid ${M.border}`,
+        backgroundColor: M.bg, flexShrink: 0,
+      }}>
+        <button type="button" onClick={selectedMonth ? () => setSelectedMonth(null) : onClose} style={{
+          width: 34, height: 34, borderRadius: 99, border: `1px solid ${M.border}`,
+          backgroundColor: M.card, color: M.text2,
+          display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer",
+        }}>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+            <polyline points="15 18 9 12 15 6"/>
+          </svg>
+        </button>
+        <span style={{ fontSize: 16, fontWeight: 700, color: M.text }}>
+          {selectedMonth ? fmtMonthM(selectedMonth) : "📦 Arsip Transaksi"}
+        </span>
+        <button type="button" onClick={onClose} style={{
+          width: 34, height: 34, borderRadius: 99, border: `1px solid ${M.border}`,
+          backgroundColor: M.card, color: M.text2,
+          display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer",
+          fontSize: 18,
+        }}>×</button>
+      </div>
+
+      {/* Content */}
+      <div style={{ flex: 1, overflowY: "auto" }}>
+        {!selectedMonth ? (
+          // Month list
+          <div style={{ padding: "12px 0" }}>
+            {archivedMonths.map((m) => (
+              <button key={m} type="button" onClick={() => selectMonth(m)} style={{
+                width: "100%", textAlign: "left", padding: "16px 20px",
+                fontSize: 14, fontWeight: 600, color: M.text,
+                backgroundColor: "transparent", border: "none",
+                borderBottom: `1px solid ${M.border}`, cursor: "pointer",
+                display: "flex", alignItems: "center", justifyContent: "space-between",
+              }}>
+                <span>{fmtMonthM(m)}</span>
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke={M.muted} strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                  <polyline points="9 18 15 12 9 6"/>
+                </svg>
+              </button>
+            ))}
+          </div>
+        ) : loadingTxs ? (
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "center", padding: 48 }}>
+            <p style={{ fontSize: 13, color: M.muted }}>Memuat...</p>
+          </div>
+        ) : (
+          <>
+            {/* Summary */}
+            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 10, padding: "16px 16px 12px", borderBottom: `1px solid ${M.border}` }}>
+              {[
+                { label: "Pemasukan", value: toRupiah(income), color: M.income },
+                { label: "Pengeluaran", value: toRupiah(expense), color: M.expense },
+                { label: "Saldo", value: toRupiah(income - expense), color: M.text },
+              ].map(({ label, value, color }) => (
+                <div key={label} style={{ backgroundColor: M.surface, borderRadius: 10, padding: "10px 12px" }}>
+                  <p style={{ fontSize: 10, color: M.muted, marginBottom: 3 }}>{label}</p>
+                  <p style={{ fontSize: 13, fontWeight: 700, color }}>{value}</p>
+                </div>
+              ))}
+            </div>
+            {/* Rows */}
+            {archivedTxs.length === 0 ? (
+              <p style={{ fontSize: 13, color: M.muted, textAlign: "center", padding: "32px 0" }}>Tidak ada transaksi.</p>
+            ) : archivedTxs.map((tx) => (
+              <div key={tx.id} style={{ display: "flex", alignItems: "center", gap: 10, padding: "12px 16px", borderBottom: `1px solid ${M.border}` }}>
+                <CategoryBadge cat={tx.category} />
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <p style={{ fontSize: 13, fontWeight: 600, color: M.text }}>{tx.category}</p>
+                  <p style={{ fontSize: 11, color: M.muted }}>{fmtDate(tx.date)}{tx.note ? ` · ${tx.note}` : ""}</p>
+                </div>
+                <span style={{ fontSize: 13, fontWeight: 700, flexShrink: 0, color: tx.type === "income" ? M.income : M.expense }}>
+                  {tx.type === "income" ? "+" : "−"}{toRupiah(tx.amount)}
+                </span>
+              </div>
+            ))}
+          </>
+        )}
       </div>
     </div>
   );

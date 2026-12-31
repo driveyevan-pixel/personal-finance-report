@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import { useEffect, useRef, useState } from "react";
 import {
@@ -35,14 +35,14 @@ const CATEGORIES: Record<TxType, string[]> = {
 
 const monthKey = (iso: string) => iso.slice(0, 7);
 
-// ─────────────────────────────────────────────────────────────────────────────
+// â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 // Dashboard root
-// ─────────────────────────────────────────────────────────────────────────────
+// â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 export default function Dashboard() {
   const { theme, toggleTheme } = useTheme();
   const isMobile = useIsMobile();
-  const { transactions, addTransaction, updateTransaction, removeTransaction } = useTransactions();
+  const { transactions, archivedMonths, addTransaction, updateTransaction, removeTransaction, archiveMonth, getArchivedTransactions } = useTransactions();
 
   const [txType, setTxType] = useState<TxType>("expense");
   const [amount, setAmount] = useState("");
@@ -55,6 +55,7 @@ export default function Dashboard() {
   const [todayLabel, setTodayLabel] = useState("");
   const [months, setMonths] = useState<MonthOption[]>([]);
   const [showModal, setShowModal] = useState(false);
+  const [showArchive, setShowArchive] = useState(false);
   const [mounted, setMounted] = useState(false);
 
   /* eslint-disable react-hooks/set-state-in-effect */
@@ -136,22 +137,22 @@ export default function Dashboard() {
 
       <main style={{ maxWidth: 1440, margin: "0 auto", padding: "20px 28px 48px" }}>
 
-        {/* Row 1 — 3 summary cards */}
+        {/* Row 1 â€” 3 summary cards */}
         <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 14, marginBottom: 16 }}>
           <SummaryCard label="Pemasukan" value={toRupiah(summary.income)}
             change={summary.prevIncome > 0
-              ? `▲ ${Math.abs(Math.round(((summary.income - summary.prevIncome) / summary.prevIncome) * 100))}%`
+              ? `â–² ${Math.abs(Math.round(((summary.income - summary.prevIncome) / summary.prevIncome) * 100))}%`
               : undefined}
             variant="income" />
           <SummaryCard label="Pengeluaran" value={toRupiah(summary.expense)}
             change={summary.prevExpense > 0
-              ? `▲ ${Math.abs(Math.round(((summary.expense - summary.prevExpense) / summary.prevExpense) * 100))}%`
+              ? `â–² ${Math.abs(Math.round(((summary.expense - summary.prevExpense) / summary.prevExpense) * 100))}%`
               : undefined}
             variant="expense" />
           <SummaryCard label="Saldo" value={toRupiah(summary.balance)} variant="balance" />
         </div>
 
-        {/* Row 2 — Chart (wider) + Quick form */}
+        {/* Row 2 â€” Chart (wider) + Quick form */}
         <div style={{ display: "grid", gridTemplateColumns: "1fr 340px", gap: 14, marginBottom: 16, alignItems: "start" }}>
           <DailyExpenseChart transactions={transactions} theme={theme} />
           <QuickForm
@@ -165,7 +166,7 @@ export default function Dashboard() {
           />
         </div>
 
-        {/* Row 3 — Category + AI + History */}
+        {/* Row 3 â€” Category + AI + History */}
         <div style={{ display: "grid", gridTemplateColumns: "280px 1fr 1fr", gap: 14, alignItems: "start" }}>
           <ExpensesCategoryCard
             byCategory={summary.byCategory} totalExpense={summary.totalExpense}
@@ -176,7 +177,15 @@ export default function Dashboard() {
           <HistoryCard
             allTransactions={transactions} period={period}
             months={months} onPeriodChange={setPeriod}
-            onEdit={startEdit} onRemove={remove} />
+            onEdit={startEdit} onRemove={remove}
+            onArchive={(month) => {
+              if (confirm(`Arsipkan semua transaksi ${month}? Bulan ini akan direset ke 0.`)) {
+                void archiveMonth(month);
+              }
+            }}
+            onShowArchive={() => setShowArchive(true)}
+            archivedMonths={archivedMonths}
+          />
         </div>
       </main>
 
@@ -190,13 +199,21 @@ export default function Dashboard() {
           error={formError} submit={submit}
           editingId={editingId} onCancel={() => { resetForm(); setShowModal(false); }} />
       )}
+
+      {showArchive && (
+        <ArchiveModal
+          archivedMonths={archivedMonths}
+          getArchivedTransactions={getArchivedTransactions}
+          onClose={() => setShowArchive(false)}
+        />
+      )}
     </div>
   );
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
+// â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 // TopBar
-// ─────────────────────────────────────────────────────────────────────────────
+// â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 function TopBar({ todayLabel, theme, onToggleTheme, onAddTx }: {
   todayLabel: string; theme: "light" | "dark";
@@ -254,9 +271,9 @@ function TopBar({ todayLabel, theme, onToggleTheme, onAddTx }: {
   );
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-// Quick Transaction Form  (matches screenshot — icon inputs, terracotta button)
-// ─────────────────────────────────────────────────────────────────────────────
+// â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// Quick Transaction Form  (matches screenshot â€” icon inputs, terracotta button)
+// â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 function QuickForm({ txType, setTxType, amount, setAmount, category, setCategory,
   note, setNote, date, setDate, error, submit, editingId, onCancel }: {
@@ -268,7 +285,7 @@ function QuickForm({ txType, setTxType, amount, setAmount, category, setCategory
   error: string; submit: (e: React.FormEvent) => void;
   editingId: string | null; onCancel: () => void;
 }) {
-  // Input style: white bg, clean border — matches screenshot
+  // Input style: white bg, clean border â€” matches screenshot
   const inp: React.CSSProperties = {
     width: "100%", outline: "none",
     backgroundColor: "var(--card)",
@@ -313,13 +330,13 @@ function QuickForm({ txType, setTxType, amount, setAmount, category, setCategory
                 ? { backgroundColor: "var(--card)", color: t === "income" ? "var(--income)" : "var(--expense)", boxShadow: "0 1px 4px rgba(0,0,0,0.1)" }
                 : { backgroundColor: "transparent", color: "var(--text2)" }),
             }}>
-              <span style={{ fontSize: 13 }}>{t === "income" ? "↑" : "↓"}</span>
+              <span style={{ fontSize: 13 }}>{t === "income" ? "â†‘" : "â†“"}</span>
               {t === "income" ? "Pemasukan" : "Pengeluaran"}
             </button>
           ))}
         </div>
 
-        {/* Amount — "Rp 0" placeholder style */}
+        {/* Amount â€” "Rp 0" placeholder style */}
         <div style={{ ...inp, padding: "11px 14px", display: "flex", alignItems: "center", gap: 6 }}>
           <span style={{ fontSize: 14, color: "var(--muted)", fontWeight: 500, flexShrink: 0 }}>Rp</span>
           <input type="text" inputMode="numeric"
@@ -330,7 +347,7 @@ function QuickForm({ txType, setTxType, amount, setAmount, category, setCategory
           />
         </div>
 
-        {/* Category — folder icon + chevron */}
+        {/* Category â€” folder icon + chevron */}
         <div style={{ position: "relative" }}>
           <div style={{ position: "absolute", left: 12, top: "50%", transform: "translateY(-50%)", pointerEvents: "none", zIndex: 1 }}>
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--muted)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -349,7 +366,7 @@ function QuickForm({ txType, setTxType, amount, setAmount, category, setCategory
           </div>
         </div>
 
-        {/* Note — edit icon */}
+        {/* Note â€” edit icon */}
         <div style={{ position: "relative" }}>
           <div style={{ position: "absolute", left: 12, top: "50%", transform: "translateY(-50%)", pointerEvents: "none" }}>
             <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="var(--muted)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -362,7 +379,7 @@ function QuickForm({ txType, setTxType, amount, setAmount, category, setCategory
             style={{ ...inp, padding: "11px 14px 11px 36px", fontSize: 13 }} />
         </div>
 
-        {/* Date — calendar icon */}
+        {/* Date â€” calendar icon */}
         <div style={{ position: "relative" }}>
           <div style={{ position: "absolute", left: 12, top: "50%", transform: "translateY(-50%)", pointerEvents: "none" }}>
             <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="var(--muted)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -384,7 +401,7 @@ function QuickForm({ txType, setTxType, amount, setAmount, category, setCategory
 
         {error && <p style={{ fontSize: 11, color: "var(--expense)" }}>{error}</p>}
 
-        {/* Submit button — full width terracotta */}
+        {/* Submit button â€” full width terracotta */}
         <div style={{ display: "flex", gap: 8, marginTop: 2 }}>
           <button type="submit" style={{
             flex: 1, borderRadius: 12, padding: "13px",
@@ -410,14 +427,17 @@ function QuickForm({ txType, setTxType, amount, setAmount, category, setCategory
   );
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
+// â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 // Transaction History Card
-// ─────────────────────────────────────────────────────────────────────────────
+// â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
-function HistoryCard({ allTransactions, period, months, onPeriodChange, onEdit, onRemove }: {
+function HistoryCard({ allTransactions, period, months, onPeriodChange, onEdit, onRemove, onArchive, onShowArchive, archivedMonths }: {
   allTransactions: Transaction[]; period: string;
   months: MonthOption[]; onPeriodChange: (v: string) => void;
   onEdit: (tx: Transaction) => void; onRemove: (id: string) => void;
+  onArchive: (month: string) => void;
+  onShowArchive: () => void;
+  archivedMonths: string[];
 }) {
   const [openMenu, setOpenMenu] = useState<string | null>(null);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -446,14 +466,23 @@ function HistoryCard({ allTransactions, period, months, onPeriodChange, onEdit, 
         padding: "14px 18px 12px", borderBottom: "1px solid var(--border)",
       }}>
         <div style={{ display: "flex", alignItems: "center", gap: 7 }}>
-          <span style={{ fontSize: 15 }}>≡</span>
+          <span style={{ fontSize: 15 }}>â‰¡</span>
           <span style={{ fontSize: 13, fontWeight: 700, color: "var(--text)" }}>Riwayat Transaksi</span>
         </div>
         <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
           <MonthSelect value={period} months={months} onChange={onPeriodChange} />
-          <span style={{ fontSize: 11, color: "var(--accent)", fontWeight: 500, cursor: "pointer" }}>
-            Lihat Semua →
-          </span>
+          {archivedMonths.length > 0 && (
+            <button type="button" onClick={onShowArchive} style={{
+              fontSize: 11, padding: "5px 10px", borderRadius: 8,
+              backgroundColor: "var(--surface)", border: "1px solid var(--border)",
+              color: "var(--text2)", cursor: "pointer", fontWeight: 500,
+            }}>ðŸ“¦ Arsip</button>
+          )}
+          <button type="button" onClick={() => onArchive(period)} style={{
+            fontSize: 11, padding: "5px 10px", borderRadius: 8,
+            backgroundColor: "var(--expense)", border: "none",
+            color: "#fff", cursor: "pointer", fontWeight: 600,
+          }}>Reset Bulan</button>
         </div>
       </div>
 
@@ -501,7 +530,7 @@ function HistoryCard({ allTransactions, period, months, onPeriodChange, onEdit, 
               fontSize: 12, fontWeight: 700, flexShrink: 0, fontVariantNumeric: "tabular-nums",
               color: tx.type === "income" ? "var(--income)" : "var(--expense)",
             }}>
-              {tx.type === "income" ? "+" : "−"} {toRupiah(tx.amount)}
+              {tx.type === "income" ? "+" : "âˆ’"} {toRupiah(tx.amount)}
             </span>
 
             {/* Menu */}
@@ -545,9 +574,9 @@ function HistoryCard({ allTransactions, period, months, onPeriodChange, onEdit, 
   );
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
+// â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 // Add / Edit Modal
-// ─────────────────────────────────────────────────────────────────────────────
+// â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 function TxModal({ txType, setTxType, amount, setAmount, category, setCategory,
   note, setNote, date, setDate, error, submit, editingId, onCancel }: {
@@ -619,6 +648,124 @@ function TxModal({ txType, setTxType, amount, setAmount, category, setCategory,
             }}>Batal</button>
           </div>
         </form>
+      </div>
+    </div>
+  );
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Archive Modal
+// ─────────────────────────────────────────────────────────────────────────────
+
+const MONTH_NAMES = ["Januari","Februari","Maret","April","Mei","Juni","Juli","Agustus","September","Oktober","November","Desember"];
+
+function fmtMonth(ym: string) {
+  const [y, m] = ym.split("-");
+  return `${MONTH_NAMES[Number(m) - 1]} ${y}`;
+}
+
+function ArchiveModal({ archivedMonths, getArchivedTransactions, onClose }: {
+  archivedMonths: string[];
+  getArchivedTransactions: (month: string) => Promise<Transaction[]>;
+  onClose: () => void;
+}) {
+  const [selectedMonth, setSelectedMonth] = useState<string | null>(null);
+  const [archivedTxs, setArchivedTxs] = useState<Transaction[]>([]);
+  const [loadingTxs, setLoadingTxs] = useState(false);
+
+  const selectMonth = async (month: string) => {
+    setSelectedMonth(month);
+    setLoadingTxs(true);
+    const txs = await getArchivedTransactions(month);
+    setArchivedTxs(txs);
+    setLoadingTxs(false);
+  };
+
+  const income = archivedTxs.filter((t) => t.type === "income").reduce((a, b) => a + b.amount, 0);
+  const expense = archivedTxs.filter((t) => t.type === "expense").reduce((a, b) => a + b.amount, 0);
+
+  return (
+    <div style={{
+      position: "fixed", inset: 0, zIndex: 50,
+      display: "flex", alignItems: "center", justifyContent: "center", padding: 16,
+      backgroundColor: "rgba(0,0,0,0.5)", backdropFilter: "blur(4px)",
+    }} onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+      <div style={{
+        width: "100%", maxWidth: 640, maxHeight: "80vh", borderRadius: 24,
+        backgroundColor: "var(--card)", border: "1px solid var(--border)",
+        boxShadow: "var(--shadow-lg)", display: "flex", flexDirection: "column",
+        overflow: "hidden",
+      }}>
+        <div style={{
+          display: "flex", alignItems: "center", justifyContent: "space-between",
+          padding: "20px 24px 16px", borderBottom: "1px solid var(--border)", flexShrink: 0,
+        }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+            <span style={{ fontSize: 18 }}>📦</span>
+            <span style={{ fontSize: 15, fontWeight: 700, color: "var(--text)" }}>Arsip Transaksi</span>
+          </div>
+          <button type="button" onClick={onClose} style={{
+            width: 32, height: 32, borderRadius: 99, border: "1px solid var(--border)",
+            backgroundColor: "var(--surface)", color: "var(--text2)", cursor: "pointer",
+            display: "flex", alignItems: "center", justifyContent: "center", fontSize: 16,
+          }}>×</button>
+        </div>
+        <div style={{ display: "flex", flex: 1, overflow: "hidden" }}>
+          <div style={{ width: 180, borderRight: "1px solid var(--border)", overflowY: "auto", flexShrink: 0 }}>
+            {archivedMonths.map((m) => (
+              <button key={m} type="button" onClick={() => selectMonth(m)} style={{
+                width: "100%", textAlign: "left", padding: "12px 16px",
+                fontSize: 13, fontWeight: selectedMonth === m ? 700 : 400,
+                color: selectedMonth === m ? "var(--accent)" : "var(--text2)",
+                backgroundColor: selectedMonth === m ? "var(--surface)" : "transparent",
+                border: "none", borderBottom: "1px solid var(--border)", cursor: "pointer",
+              }}>{fmtMonth(m)}</button>
+            ))}
+          </div>
+          <div style={{ flex: 1, overflowY: "auto" }}>
+            {!selectedMonth ? (
+              <div style={{ display: "flex", alignItems: "center", justifyContent: "center", height: "100%", padding: 32 }}>
+                <p style={{ fontSize: 13, color: "var(--muted)" }}>Pilih bulan di kiri untuk melihat transaksi.</p>
+              </div>
+            ) : loadingTxs ? (
+              <div style={{ display: "flex", alignItems: "center", justifyContent: "center", height: "100%", padding: 32 }}>
+                <p style={{ fontSize: 13, color: "var(--muted)" }}>Memuat...</p>
+              </div>
+            ) : (
+              <>
+                <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 10, padding: "16px 16px 12px", borderBottom: "1px solid var(--border)" }}>
+                  {[
+                    { label: "Pemasukan", value: toRupiah(income), color: "var(--income)" },
+                    { label: "Pengeluaran", value: toRupiah(expense), color: "var(--expense)" },
+                    { label: "Saldo", value: toRupiah(income - expense), color: "var(--text)" },
+                  ].map(({ label, value, color }) => (
+                    <div key={label} style={{ backgroundColor: "var(--surface)", borderRadius: 10, padding: "10px 12px" }}>
+                      <p style={{ fontSize: 10, color: "var(--muted)", marginBottom: 3 }}>{label}</p>
+                      <p style={{ fontSize: 13, fontWeight: 700, color }}>{value}</p>
+                    </div>
+                  ))}
+                </div>
+                {archivedTxs.length === 0 ? (
+                  <div style={{ padding: 32, textAlign: "center" }}>
+                    <p style={{ fontSize: 13, color: "var(--muted)" }}>Tidak ada transaksi.</p>
+                  </div>
+                ) : archivedTxs.map((tx) => (
+                  <div key={tx.id} style={{ display: "flex", alignItems: "center", gap: 10, padding: "10px 16px", borderBottom: "1px solid var(--border)" }}>
+                    <div style={{ display: "flex", alignItems: "center", gap: 5, flexShrink: 0, width: 60 }}>
+                      <CalendarDays style={{ width: 11, height: 11, color: "var(--muted)" }} />
+                      <span style={{ fontSize: 11, color: "var(--text2)" }}>{fmtDate(tx.date)}</span>
+                    </div>
+                    <CategoryBadge cat={tx.category} />
+                    <span style={{ flex: 1, fontSize: 12, color: "var(--text)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{tx.note || tx.category}</span>
+                    <span style={{ fontSize: 12, fontWeight: 700, flexShrink: 0, color: tx.type === "income" ? "var(--income)" : "var(--expense)" }}>
+                      {tx.type === "income" ? "+" : "−"} {toRupiah(tx.amount)}
+                    </span>
+                  </div>
+                ))}
+              </>
+            )}
+          </div>
+        </div>
       </div>
     </div>
   );

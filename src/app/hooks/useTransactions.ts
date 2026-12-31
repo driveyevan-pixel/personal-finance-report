@@ -12,81 +12,112 @@ export interface TransactionInput {
 
 export interface UseTransactionsResult {
   transactions: Transaction[];
+  archivedMonths: string[];
   loading: boolean;
   addTransaction: (input: TransactionInput) => Promise<void>;
   updateTransaction: (id: string, input: TransactionInput) => Promise<void>;
   removeTransaction: (id: string) => Promise<void>;
+  archiveMonth: (month: string) => Promise<void>;
+  getArchivedTransactions: (month: string) => Promise<Transaction[]>;
 }
 
 export function useTransactions(): UseTransactionsResult {
   const [transactions, setTransactions] = useState<Transaction[]>([]);
+  const [archivedMonths, setArchivedMonths] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
 
-  // Load all transactions on mount
-  useEffect(() => {
-    supabase
+  const fetchActive = useCallback(async () => {
+    const { data, error } = await supabase
       .from("transactions")
       .select("*")
-      .order("date", { ascending: false })
-      .then(({ data, error }) => {
-        if (error) console.error("Supabase load error:", error.message);
-        if (data) setTransactions(data as Transaction[]);
-        setLoading(false);
-      });
+      .is("archived_month", null)
+      .order("date", { ascending: false });
+    if (error) console.error("Supabase load error:", error.message);
+    if (data) setTransactions(data as Transaction[]);
   }, []);
 
+  const fetchArchivedMonths = useCallback(async () => {
+    const { data, error } = await supabase
+      .from("transactions")
+      .select("archived_month")
+      .not("archived_month", "is", null);
+    if (error) console.error("Supabase archived months error:", error.message);
+    if (data) {
+      const months = [...new Set(data.map((r: { archived_month: string }) => r.archived_month))].sort().reverse();
+      setArchivedMonths(months);
+    }
+  }, []);
+
+  useEffect(() => {
+    Promise.all([fetchActive(), fetchArchivedMonths()]).finally(() => setLoading(false));
+  }, [fetchActive, fetchArchivedMonths]);
+
   const addTransaction = useCallback(async (input: TransactionInput) => {
-    const newTx: Transaction = {
-      id: crypto.randomUUID(),
-      ...input,
-    };
-    // Optimistic update
+    const newTx: Transaction = { id: crypto.randomUUID(), ...input };
     setTransactions((prev) => [newTx, ...prev]);
     const { error } = await supabase.from("transactions").insert(newTx);
     if (error) {
       console.error("Supabase insert error:", error.message);
-      // Rollback
       setTransactions((prev) => prev.filter((t) => t.id !== newTx.id));
     }
   }, []);
 
   const updateTransaction = useCallback(async (id: string, input: TransactionInput) => {
-    // Optimistic update
-    setTransactions((prev) =>
-      prev.map((t) => (t.id === id ? { ...t, ...input } : t))
-    );
-    const { error } = await supabase
-      .from("transactions")
-      .update(input)
-      .eq("id", id);
+    setTransactions((prev) => prev.map((t) => (t.id === id ? { ...t, ...input } : t)));
+    const { error } = await supabase.from("transactions").update(input).eq("id", id);
     if (error) {
       console.error("Supabase update error:", error.message);
-      // Re-fetch to restore correct state
-      const { data } = await supabase
-        .from("transactions")
-        .select("*")
-        .order("date", { ascending: false });
-      if (data) setTransactions(data as Transaction[]);
+      await fetchActive();
     }
-  }, []);
+  }, [fetchActive]);
 
   const removeTransaction = useCallback(async (id: string) => {
-    // Optimistic update
     setTransactions((prev) => prev.filter((t) => t.id !== id));
-    const { error } = await supabase
-      .from("transactions")
-      .delete()
-      .eq("id", id);
+    const { error } = await supabase.from("transactions").delete().eq("id", id);
     if (error) {
       console.error("Supabase delete error:", error.message);
-      // Re-fetch to restore correct state
-      const { data } = await supabase
-        .from("transactions")
-        .select("*")
-        .order("date", { ascending: false });
-      if (data) setTransactions(data as Transaction[]);
+      await fetchActive();
     }
+  }, [fetchActive]);
+
+  const archiveMonth = useCallback(async (month: string) => {
+    // Update all transactions of that month
+    const { error } = await supabase
+      .from("transactions")
+      .update({ archived_month: month })
+      .like("date", `${month}%`)
+      .is("archived_month", null);
+    if (error) {
+      console.error("Supabase archive error:", error.message);
+      return;
+    }
+    // Remove archived transactions from active list
+    setTransactions((prev) => prev.filter((t) => !t.date.startsWith(month)));
+    // Add month to archived list
+    setArchivedMonths((prev) => [month, ...prev.filter((m) => m !== month)]);
   }, []);
 
-  return { transactions, loading, addTransaction, updateTransaction, removeTransaction };
+  const getArchivedTransactions = useCallback(async (month: string): Promise<Transaction[]> => {
+    const { data, error } = await supabase
+      .from("transactions")
+      .select("*")
+      .eq("archived_month", month)
+      .order("date", { ascending: false });
+    if (error) {
+      console.error("Supabase get archived error:", error.message);
+      return [];
+    }
+    return (data as Transaction[]) ?? [];
+  }, []);
+
+  return {
+    transactions,
+    archivedMonths,
+    loading,
+    addTransaction,
+    updateTransaction,
+    removeTransaction,
+    archiveMonth,
+    getArchivedTransactions,
+  };
 }
