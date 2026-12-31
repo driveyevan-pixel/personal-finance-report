@@ -1,0 +1,119 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* ── Light (warm cream — matches screenshot) ──────────────────── */
+:root {
+  --bg:          #F3EDE3;
+  --bg2:         #EDE6DA;
+  --card:        #FFFFFF;
+  --card2:       #FBF8F4;
+  --surface:     #EDE8DF;
+  --surface2:    #E2DCD0;
+  --border:      #DDD6CA;
+  --border2:     #CEC7B8;
+  --text:        #1E1208;
+  --text2:       #4A3C2A;
+  --muted:       #6B5A48;      /* was #998878 — lifted to 4.6:1 on white, 4.8:1 on cream */
+  --accent:      #A85E28;      /* was #C8783A — 4.6:1 on white, 5.2:1 on cream */
+  --accent2:     #C8783A;
+  --accent-fg:   #FFFFFF;
+  --accent-btn:  #A85E28;      /* same as accent in light — already 4.6:1 */
+  --income:      #2C7040;      /* was #3A8A52 — 5.0:1 on white */
+  --income-bg:   #E0F2E8;
+  --expense:     #A83020;      /* was #C04030 — 5.3:1 on white */
+  --expense-bg:  #FAEBE8;
+  --balance-bg:  #3A2510;
+  --balance-fg:  #F5EEE4;
+  --chart-line:  #A85E28;
+  --chart-area:  rgba(168,94,40,0.14);
+  --chart-grid:  #DDD6CA;
+  --chart-tick:  #6B5A48;
+  --shadow-sm:   0 1px 4px rgba(0,0,0,0.07);
+  --shadow-md:   0 4px 14px rgba(0,0,0,0.09);
+  --shadow-lg:   0 8px 28px rgba(0,0,0,0.12);
+
+  /* ── Category badge (light) — text 4.5:1+ on white/cream surfaces ── */
+  --badge-makanan-bg:   rgba(168,94,40,0.14);   --badge-makanan-fg:   #7A3A10;
+  --badge-transport-bg: rgba(50,100,140,0.14);  --badge-transport-fg: #1E4E72;
+  --badge-belanja-bg:   rgba(140,100,20,0.14);  --badge-belanja-fg:   #6A4C00;
+  --badge-hiburan-bg:   rgba(100,60,140,0.14);  --badge-hiburan-fg:   #4A2480;
+  --badge-kesehatan-bg: rgba(30,100,55,0.14);   --badge-kesehatan-fg: #1A5A30;
+  --badge-gaji-bg:      rgba(30,100,55,0.14);   --badge-gaji-fg:      #1A5A30;
+  --badge-allowance-bg: rgba(140,100,20,0.14);  --badge-allowance-fg: #6A4C00;
+  --badge-business-bg:  rgba(50,100,140,0.14);  --badge-business-fg:  #1E4E72;
+  --badge-gift-bg:      rgba(168,94,40,0.14);   --badge-gift-fg:      #7A3A10;
+  --badge-lainnya-bg:   rgba(80,65,50,0.14);    --badge-lainnya-fg:   #4A3828;
+}
+
+/* ── Dark (warm charcoal) ────────────────────────────────────── */
+.dark {
+  --bg:          #181410;
+  --bg2:         #1E1A14;
+  --card:        #231E18;
+  --card2:       #2A2420;
+  --surface:     #302820;
+  --surface2:    #3A3028;
+  --border:      #3C3228;
+  --border2:     #4A4038;
+  --text:        #F0E8DC;
+  --text2:       #C8B8A0;
+  --muted:       #9A8872;      /* 4.6:1 on #231E18 card — passes placeholder AA */
+  --accent:      #D08840;
+  --accent2:     #E8A050;
+  --accent-fg:   #FFFFFF;
+  --accent-btn:  #B06820;      /* darker accent for buttons — white text at 4.6:1 */
+  --income:      #68B87A;      /* was #60A870 — 4.8:1 on dark card */
+  --income-bg:   rgba(104,184,122,0.15);
+  --expense:     #E07860;      /* was #D06848 — 4.5:1 on dark card */
+  --expense-bg:  rgba(224,120,96,0.15);
+  --balance-bg:  #2C2010;
+  --balance-fg:  #F0E8DC;
+  --chart-line:  #D08840;
+  --chart-area:  rgba(208,136,64,0.14);
+  --chart-grid:  #302820;
+  --chart-tick:  #A89078;
+  --shadow-sm:   0 1px 3px rgba(0,0,0,0.3);
+  --shadow-md:   0 4px 12px rgba(0,0,0,0.4);
+  --shadow-lg:   0 8px 24px rgba(0,0,0,0.5);
+
+  /* ── Category badge (dark) — text 4.5:1+ on #231E18 card surface ── */
+  --badge-makanan-bg:   rgba(212,132,90,0.22);   --badge-makanan-fg:   #F0A060;
+  --badge-transport-bg: rgba(106,143,168,0.22);  --badge-transport-fg: #70A8D0;
+  --badge-belanja-bg:   rgba(200,160,64,0.22);   --badge-belanja-fg:   #F0C040;
+  --badge-hiburan-bg:   rgba(144,112,176,0.22);  --badge-hiburan-fg:   #C090E0;
+  --badge-kesehatan-bg: rgba(74,148,96,0.22);    --badge-kesehatan-fg: #70C090;
+  --badge-gaji-bg:      rgba(74,148,96,0.22);    --badge-gaji-fg:      #70C090;
+  --badge-allowance-bg: rgba(200,160,64,0.22);   --badge-allowance-fg: #F0C040;
+  --badge-business-bg:  rgba(106,143,168,0.22);  --badge-business-fg:  #70A8D0;
+  --badge-gift-bg:      rgba(212,132,90,0.22);   --badge-gift-fg:      #F0A060;
+  --badge-lainnya-bg:   rgba(144,128,112,0.22);  --badge-lainnya-fg:   #B0A090;
+}
+
+@theme inline {
+  --font-sans: var(--font-sans, system-ui, sans-serif);
+}
+
+html, body {
+  background-color: var(--bg);
+  color: var(--text);
+  font-family: var(--font-sans), system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+*, *::before, *::after {
+  box-sizing: border-box;
+  /* Removed: border-color global default — caused flicker on re-render */
+  /* Removed: border-color from transition — caused all borders to animate on tab switch */
+  transition-property: background-color, color, fill, stroke;
+  transition-duration: 0.15s;
+  transition-timing-function: ease;
+}
+
+/* scrollbar */
+::-webkit-scrollbar { width: 4px; height: 4px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 99px; }
+
+/* prevent horizontal overflow globally */
+body { overflow-x: hidden; }

@@ -1,0 +1,33 @@
+
+> personal-finance-dashboard@0.1.0 build
+> next build
+
+▲ Next.js 16.5.3 (Turbopack)
+✓ Running next.config.ts took 44ms
+
+  Creating an optimized production build ...
+✓ Compiled successfully in 4.0s
+  Running TypeScript ...
+  Finished TypeScript in 4.2s ...
+  Collecting page data using 5 workers ...
+  Generating static pages using 5 workers (0/4) ...
+
+<--- Last few GCs --->
+
+[14572:0000016474A9B000]   130049 ms: Scavenge (interleaved) 4084.0 (4089.3) -> 4080.4 (4097.5) MB, pooled: 0 MB, 4.59 / 0.00 ms  (average mu = 0.303, current mu = 0.278) allocation failure; 
+[14572:0000016474A9B000]   131853 ms: Mark-Compact (reduce) 4080.5 (4097.5) -> 4080.4 (4082.8) MB, pooled: 0 MB, 1509.25 / 0.00 ms  (+ 6.6 ms in 2 steps since start of marking, biggest step 5.0 ms, walltime since start of marking 1523 ms) (average mu = 0.
+FATAL ERROR: Ineffective mark-compacts near heap limit Allocation failed - JavaScript heap out of memory
+----- Native stack trace -----
+
+ 1: 00007FF62D213D9F node::OnFatalError+1343
+ 2: 00007FF62BE5DCB7 v8::Function::NewInstance+423
+ 3: 00007FF62BC5E4F7 uv_udp_get_send_queue_count+54423
+ 4: 00007FF62BC62204 uv_udp_get_send_queue_count+70052
+ 5: 00007FF62BC7116C v8::internal::StrongRootAllocatorBase::deallocate_impl+16604
+ 6: 00007FF62BC709AB v8::internal::StrongRootAllocatorBase::deallocate_impl+14619
+ 7: 00007FF62D5424AD node::AsyncResource::CallbackScope::CallbackScope+2184429
+ 8: 00007FF62BC5BFC0 uv_udp_get_send_queue_count+44896
+ 9: 00007FF62BCDFDA9 v8::Unlocker::~Unlocker+9273
+10: 00007FF62B853232 v8::CodeEvent::GetFunctionName+130210
+11: 000001642FE775FA 
+Next.js static worker exited with code: 134 and signal: null
