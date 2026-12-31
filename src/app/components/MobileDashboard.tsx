@@ -113,7 +113,7 @@ export default function MobileDashboard() {
 
   const resetForm = () => {
     setEditingId(null); setTxType("expense");
-    setAmount(""); setCategory(""); setNote(""); setFormError("");
+    setAmount(""); setCategory(""); setNote(""); setDate(new Date().toISOString().split("T")[0]); setFormError("");
   };
 
   const submit = (e: React.FormEvent) => {

@@ -81,6 +81,7 @@ export default function Dashboard() {
     setAmount("");
     setCategory("");
     setNote("");
+    setDate(new Date().toISOString().split("T")[0]);
     setFormError("");
   };
 
