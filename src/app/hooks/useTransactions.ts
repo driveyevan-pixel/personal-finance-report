@@ -45,6 +45,7 @@ export function useTransactions(): UseTransactionsResult {
     const { error } = await supabase.from("transactions").insert(newTx);
     if (error) {
       console.error("Supabase insert error:", error.message);
+      alert("Gagal simpan: " + error.message);
       // Rollback
       setTransactions((prev) => prev.filter((t) => t.id !== newTx.id));
     }
