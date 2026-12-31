@@ -29,7 +29,11 @@ export function useTransactions(): UseTransactionsResult {
       .select("*")
       .order("date", { ascending: false })
       .then(({ data, error }) => {
-        if (error) console.error("Supabase load error:", error.message);
+        if (error) {
+          console.error("Supabase load error:", error.message);
+          alert("Gagal load data: " + error.message);
+        }
+        console.log("Loaded transactions:", data);
         if (data) setTransactions(data as Transaction[]);
         setLoading(false);
       });
