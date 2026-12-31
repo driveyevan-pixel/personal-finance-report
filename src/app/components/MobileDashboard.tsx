@@ -508,6 +508,7 @@ function TambahTab({ txType, setTxType, amount, setAmount, category, setCategory
   const M = getM(theme);
   const inp: React.CSSProperties = {
     width: "100%", outline: "none",
+    boxSizing: "border-box",
     backgroundColor: M.card,
     border: `1px solid ${M.border}`,
     color: M.text, borderRadius: 14,

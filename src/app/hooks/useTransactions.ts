@@ -29,11 +29,7 @@ export function useTransactions(): UseTransactionsResult {
       .select("*")
       .order("date", { ascending: false })
       .then(({ data, error }) => {
-        if (error) {
-          console.error("Supabase load error:", error.message);
-          alert("Gagal load data: " + error.message);
-        }
-        console.log("Loaded transactions:", data);
+        if (error) console.error("Supabase load error:", error.message);
         if (data) setTransactions(data as Transaction[]);
         setLoading(false);
       });
@@ -49,7 +45,6 @@ export function useTransactions(): UseTransactionsResult {
     const { error } = await supabase.from("transactions").insert(newTx);
     if (error) {
       console.error("Supabase insert error:", error.message);
-      alert("Gagal simpan: " + error.message);
       // Rollback
       setTransactions((prev) => prev.filter((t) => t.id !== newTx.id));
     }
