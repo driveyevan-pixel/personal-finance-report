@@ -1,49 +1,92 @@
-import { useEffect, useState, type Dispatch, type SetStateAction } from "react";
+import { useCallback, useEffect, useState } from "react";
+import { supabase } from "@/lib/supabase";
 import type { Transaction, TxType } from "./useMonthlySummary";
 
-const STORAGE_KEY = "keuangan-transactions";
-
-function isTxType(value: unknown): value is TxType {
-  return value === "income" || value === "expense";
+export interface TransactionInput {
+  type: TxType;
+  amount: number;
+  category: string;
+  note: string;
+  date: string;
 }
 
-function isTransaction(value: unknown): value is Transaction {
-  if (typeof value !== "object" || value === null) return false;
-  const tx = value as Record<string, unknown>;
-  return (
-    typeof tx.id === "string" &&
-    isTxType(tx.type) &&
-    typeof tx.amount === "number" &&
-    Number.isFinite(tx.amount) &&
-    typeof tx.category === "string" &&
-    typeof tx.note === "string" &&
-    typeof tx.date === "string"
-  );
+export interface UseTransactionsResult {
+  transactions: Transaction[];
+  loading: boolean;
+  addTransaction: (input: TransactionInput) => Promise<void>;
+  updateTransaction: (id: string, input: TransactionInput) => Promise<void>;
+  removeTransaction: (id: string) => Promise<void>;
 }
 
-function parseTransactions(raw: string): Transaction[] {
-  try {
-    const parsed: unknown = JSON.parse(raw);
-    if (!Array.isArray(parsed)) return [];
-    return parsed.filter(isTransaction);
-  } catch {
-    return [];
-  }
-}
+export function useTransactions(): UseTransactionsResult {
+  const [transactions, setTransactions] = useState<Transaction[]>([]);
+  const [loading, setLoading] = useState(true);
 
-export function useTransactions(): [
-  Transaction[],
-  Dispatch<SetStateAction<Transaction[]>>,
-] {
-  const [transactions, setTransactions] = useState<Transaction[]>(() => {
-    if (typeof window === "undefined") return [];
-    const saved = localStorage.getItem(STORAGE_KEY);
-    return saved ? parseTransactions(saved) : [];
-  });
-
+  // Load all transactions on mount
   useEffect(() => {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(transactions));
-  }, [transactions]);
+    supabase
+      .from("transactions")
+      .select("*")
+      .order("date", { ascending: false })
+      .then(({ data, error }) => {
+        if (error) console.error("Supabase load error:", error.message);
+        if (data) setTransactions(data as Transaction[]);
+        setLoading(false);
+      });
+  }, []);
 
-  return [transactions, setTransactions];
+  const addTransaction = useCallback(async (input: TransactionInput) => {
+    const newTx: Transaction = {
+      id: crypto.randomUUID(),
+      ...input,
+    };
+    // Optimistic update
+    setTransactions((prev) => [newTx, ...prev]);
+    const { error } = await supabase.from("transactions").insert(newTx);
+    if (error) {
+      console.error("Supabase insert error:", error.message);
+      // Rollback
+      setTransactions((prev) => prev.filter((t) => t.id !== newTx.id));
+    }
+  }, []);
+
+  const updateTransaction = useCallback(async (id: string, input: TransactionInput) => {
+    // Optimistic update
+    setTransactions((prev) =>
+      prev.map((t) => (t.id === id ? { ...t, ...input } : t))
+    );
+    const { error } = await supabase
+      .from("transactions")
+      .update(input)
+      .eq("id", id);
+    if (error) {
+      console.error("Supabase update error:", error.message);
+      // Re-fetch to restore correct state
+      const { data } = await supabase
+        .from("transactions")
+        .select("*")
+        .order("date", { ascending: false });
+      if (data) setTransactions(data as Transaction[]);
+    }
+  }, []);
+
+  const removeTransaction = useCallback(async (id: string) => {
+    // Optimistic update
+    setTransactions((prev) => prev.filter((t) => t.id !== id));
+    const { error } = await supabase
+      .from("transactions")
+      .delete()
+      .eq("id", id);
+    if (error) {
+      console.error("Supabase delete error:", error.message);
+      // Re-fetch to restore correct state
+      const { data } = await supabase
+        .from("transactions")
+        .select("*")
+        .order("date", { ascending: false });
+      if (data) setTransactions(data as Transaction[]);
+    }
+  }, []);
+
+  return { transactions, loading, addTransaction, updateTransaction, removeTransaction };
 }

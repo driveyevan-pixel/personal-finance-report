@@ -26,6 +26,7 @@ import {
   type TxType,
 } from "../hooks/useMonthlySummary";
 import { useTransactions } from "../hooks/useTransactions";
+import type { TransactionInput } from "../hooks/useTransactions";
 
 const CATEGORIES: Record<TxType, string[]> = {
   income: ["Gaji", "Allowance", "Business", "Gift", "Lainnya"],
@@ -41,7 +42,7 @@ const monthKey = (iso: string) => iso.slice(0, 7);
 export default function Dashboard() {
   const { theme, toggleTheme } = useTheme();
   const isMobile = useIsMobile();
-  const [transactions, setTransactions] = useTransactions();
+  const { transactions, addTransaction, updateTransaction, removeTransaction } = useTransactions();
 
   const [txType, setTxType] = useState<TxType>("expense");
   const [amount, setAmount] = useState("");
@@ -88,11 +89,11 @@ export default function Dashboard() {
     if (!Number.isFinite(value) || value <= 0) { setFormError("Masukkan jumlah yang valid."); return; }
     if (!category) { setFormError("Pilih kategori."); return; }
     if (!date) { setFormError("Pilih tanggal."); return; }
+    const input: TransactionInput = { type: txType, amount: value, category, note, date };
     if (editingId) {
-      setTransactions((t) => t.map((x) =>
-        x.id === editingId ? { ...x, type: txType, amount: value, category, note, date } : x));
+      void updateTransaction(editingId, input);
     } else {
-      setTransactions((t) => [{ id: crypto.randomUUID(), type: txType, amount: value, category, note, date }, ...t]);
+      void addTransaction(input);
     }
     resetForm();
     setShowModal(false);
@@ -105,7 +106,7 @@ export default function Dashboard() {
   };
 
   const remove = (id: string) => {
-    setTransactions((t) => t.filter((x) => x.id !== id));
+    void removeTransaction(id);
     if (editingId === id) resetForm();
   };
 

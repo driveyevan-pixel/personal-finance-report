@@ -18,6 +18,7 @@ import {
   type TxType,
 } from "../hooks/useMonthlySummary";
 import { useTransactions } from "../hooks/useTransactions";
+import type { TransactionInput } from "../hooks/useTransactions";
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 
@@ -67,7 +68,7 @@ type Tab = "home" | "tambah" | "analisis";
 
 export default function MobileDashboard() {
   const { theme, toggleTheme } = useTheme();
-  const [transactions, setTransactions] = useTransactions();
+  const { transactions, addTransaction, updateTransaction, removeTransaction } = useTransactions();
   const [activeTab, setActiveTab] = useState<Tab>("home");
   const [period, setPeriod] = useState("");
   const [months, setMonths] = useState<MonthOption[]>([]);
@@ -107,13 +108,11 @@ export default function MobileDashboard() {
     if (!Number.isFinite(value) || value <= 0) { setFormError("Masukkan jumlah yang valid."); return; }
     if (!category) { setFormError("Pilih kategori."); return; }
     if (!date) { setFormError("Pilih tanggal."); return; }
+    const input: TransactionInput = { type: txType, amount: value, category, note, date };
     if (editingId) {
-      setTransactions((t) => t.map((x) =>
-        x.id === editingId ? { ...x, type: txType, amount: value, category, note, date } : x));
+      void updateTransaction(editingId, input);
     } else {
-      setTransactions((t) => [
-        { id: crypto.randomUUID(), type: txType, amount: value, category, note, date }, ...t,
-      ]);
+      void addTransaction(input);
     }
     resetForm();
     setActiveTab("home");
@@ -126,7 +125,7 @@ export default function MobileDashboard() {
   };
 
   const remove = (id: string) => {
-    setTransactions((t) => t.filter((x) => x.id !== id));
+    void removeTransaction(id);
     if (editingId === id) resetForm();
   };
 
