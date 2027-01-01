@@ -4,22 +4,33 @@ import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "reac
 import {
   AlertTriangle,
   Archive,
+  Bell,
+  Briefcase,
   Calendar,
-  CalendarDays,
-  ChevronDown,
-  Folder,
-  List,
+  Car,
+  CircleDot,
+  Download,
+  Film,
+  Gift,
+  HeartPulse,
+  Landmark,
   Moon,
   MoreHorizontal,
   Pencil,
   PenLine,
   Plus,
+  RotateCcw,
   Search,
-  Send,
+  ShoppingBag,
+  Star,
   Sun,
+  Tag,
   Trash2,
+  TrendingUp,
+  User,
+  Utensils,
+  Wallet,
   X,
-  Zap,
 } from "lucide-react";
 import { AiAssistantCard } from "./AiAssistantCard";
 import { useTheme } from "./ThemeProvider";
@@ -27,16 +38,16 @@ import { useIsMobile } from "../hooks/useIsMobile";
 import MobileDashboard from "./MobileDashboard";
 import {
   ArchiveModal,
+  CAT_COLORS,
   CATEGORIES,
   CategoryBadge,
   DailyExpenseChart,
-  ExpensesCategoryCard,
   fmtMonth,
   localToday,
   type MonthOption,
   MonthSelect,
   monthsList,
-  SummaryCard,
+  toShort,
   trendBadge,
 } from "./shared";
 import {
@@ -50,6 +61,25 @@ import {
 import { useTransactions, type TransactionInput } from "../hooks/useTransactions";
 
 const noopSubscribe = () => () => {};
+const BUDGET_STORAGE_KEY = "keuanganku_monthly_budget";
+const ACCOUNTS_STORAGE_KEY = "keuanganku_tx_accounts";
+const ACCOUNT_OPTIONS = ["Bank Jago (Utama)", "Tunai", "QRIS Jago", "Transfer Bank"];
+
+const QUICK_AMOUNTS = [
+  { label: "+10rb", value: 10_000 },
+  { label: "+20rb", value: 20_000 },
+  { label: "+50rb", value: 50_000 },
+  { label: "+100rb", value: 100_000 },
+];
+
+const CAT_WEIGHTS: Record<string, number> = {
+  Makanan: 0.32,
+  Transport: 0.18,
+  Belanja: 0.16,
+  Hiburan: 0.12,
+  Kesehatan: 0.12,
+  Lainnya: 0.10,
+};
 
 function getTodayLabel(): string {
   return new Date().toLocaleDateString("id-ID", {
@@ -58,6 +88,51 @@ function getTodayLabel(): string {
     month: "long",
     year: "numeric",
   });
+}
+
+function readStoredBudget(): number {
+  if (typeof window === "undefined") return 0;
+  try {
+    const raw = localStorage.getItem(BUDGET_STORAGE_KEY);
+    const parsed = Number(raw);
+    return Number.isFinite(parsed) && parsed > 0 ? parsed : 0;
+  } catch {
+    return 0;
+  }
+}
+
+function readStoredAccounts(): Record<string, string> {
+  if (typeof window === "undefined") return {};
+  try {
+    const raw = localStorage.getItem(ACCOUNTS_STORAGE_KEY);
+    return raw ? (JSON.parse(raw) as Record<string, string>) : {};
+  } catch {
+    return {};
+  }
+}
+
+function getDaysRemaining(todayIso: string): number {
+  if (!todayIso) return 0;
+  const [y, m, d] = todayIso.split("-").map(Number);
+  return Math.max(0, new Date(y, m, 0).getDate() - d);
+}
+
+function CatIcon({ name, size = 16, color }: { name: string; size?: number; color?: string }) {
+  const style = { width: size, height: size, color: color ?? CAT_COLORS[name] ?? "var(--accent)" };
+  switch (name) {
+    case "Makanan":   return <Utensils style={style} />;
+    case "Transport": return <Car style={style} />;
+    case "Belanja":   return <ShoppingBag style={style} />;
+    case "Hiburan":   return <Film style={style} />;
+    case "Kesehatan": return <HeartPulse style={style} />;
+    case "Gaji":      return <Wallet style={style} />;
+    case "Bonus":     return <Star style={style} />;
+    case "Investasi": return <TrendingUp style={style} />;
+    case "Allowance": return <Tag style={style} />;
+    case "Business":  return <Briefcase style={style} />;
+    case "Gift":      return <Gift style={style} />;
+    default:          return <CircleDot style={style} />;
+  }
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -92,17 +167,57 @@ export default function Dashboard() {
   const [amount, setAmount] = useState("");
   const [category, setCategory] = useState("");
   const [note, setNote] = useState("");
+  const [account, setAccount] = useState(ACCOUNT_OPTIONS[0]);
+  const [accountMap, setAccountMap] = useState<Record<string, string>>(() => readStoredAccounts());
   const [dateOverride, setDateOverride] = useState<string | null>(null);
   const [periodOverride, setPeriodOverride] = useState<string | null>(null);
   const [formError, setFormError] = useState("");
   const [editingId, setEditingId] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
+  const [catFilter, setCatFilter] = useState("");
   const [showModal, setShowModal] = useState(false);
   const [showArchive, setShowArchive] = useState(false);
+  const [customBudget, setCustomBudget] = useState<number>(() => readStoredBudget());
 
   const date = dateOverride ?? clientToday;
   const period = periodOverride ?? (clientToday ? monthKey(clientToday) : "");
   const summary = useMonthlySummary(transactions, period);
+
+  const effectiveBudget = customBudget > 0 ? customBudget : summary.income;
+  const remainingBudget = effectiveBudget > 0 ? effectiveBudget - summary.expense : summary.balance;
+  const usedPct = effectiveBudget > 0 ? Math.min(100, Math.round((summary.expense / effectiveBudget) * 100)) : 0;
+  const daysLeft = getDaysRemaining(clientToday);
+  const savingRate = summary.income > 0 ? Math.round((summary.balance / summary.income) * 100) : 0;
+
+  const updateBudget = (next: number) => {
+    setCustomBudget(next);
+    try {
+      if (next > 0) localStorage.setItem(BUDGET_STORAGE_KEY, String(next));
+      else localStorage.removeItem(BUDGET_STORAGE_KEY);
+    } catch {
+      // ignore
+    }
+  };
+
+  const handleEditBudget = () => {
+    const raw = prompt(
+      "Masukkan target anggaran bulanan (Rp), atau kosongkan untuk mengikuti total pemasukan:",
+      customBudget > 0 ? String(customBudget) : "",
+    );
+    if (raw === null) return;
+    const cleaned = Number(raw.replace(/[^\d]/g, ""));
+    updateBudget(Number.isFinite(cleaned) && cleaned > 0 ? cleaned : 0);
+  };
+
+  const saveTxAccount = (txId: string, acc: string) => {
+    const next = { ...accountMap, [txId]: acc };
+    setAccountMap(next);
+    try {
+      localStorage.setItem(ACCOUNTS_STORAGE_KEY, JSON.stringify(next));
+    } catch {
+      // ignore
+    }
+  };
 
   const resetForm = () => {
     setEditingId(null);
@@ -110,6 +225,7 @@ export default function Dashboard() {
     setAmount("");
     setCategory("");
     setNote("");
+    setAccount(ACCOUNT_OPTIONS[0]);
     setDateOverride(null);
     setFormError("");
   };
@@ -122,7 +238,7 @@ export default function Dashboard() {
       return;
     }
     if (!category) {
-      setFormError("Pilih kategori.");
+      setFormError("Pilih kategori terlebih dahulu.");
       return;
     }
     if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) {
@@ -131,6 +247,7 @@ export default function Dashboard() {
     }
     const input: TransactionInput = { type: txType, amount: value, category, note: note.trim(), date };
     if (editingId) {
+      saveTxAccount(editingId, account);
       void updateTransaction(editingId, input);
     } else {
       void addTransaction(input);
@@ -145,6 +262,7 @@ export default function Dashboard() {
     setAmount(String(tx.amount));
     setCategory(tx.category);
     setNote(tx.note);
+    setAccount(accountMap[tx.id] ?? ACCOUNT_OPTIONS[0]);
     setDateOverride(tx.date);
     setFormError("");
     setShowModal(true);
@@ -174,12 +292,12 @@ export default function Dashboard() {
             backgroundColor: "var(--card)",
             display: "flex",
             alignItems: "center",
-            padding: "0 28px",
+            padding: "0 32px",
             gap: 12,
           }}
         >
           <div style={{ width: 36, height: 36, borderRadius: 10, backgroundColor: "var(--surface)" }} />
-          <div style={{ width: 110, height: 14, borderRadius: 6, backgroundColor: "var(--surface)" }} />
+          <div style={{ width: 120, height: 14, borderRadius: 6, backgroundColor: "var(--surface)" }} />
         </div>
       </div>
     );
@@ -189,14 +307,17 @@ export default function Dashboard() {
     return <MobileDashboard txStore={txStore} />;
   }
 
+  const incomeTrend = trendBadge(summary.income, summary.prevIncome);
+
   return (
     <div style={{ backgroundColor: "var(--bg)", color: "var(--text)", minHeight: "100vh" }}>
       <TopBar
-        todayLabel={todayLabel}
         theme={theme}
         searchQuery={searchQuery}
         onSearchChange={setSearchQuery}
         onToggleTheme={toggleTheme}
+        onShowArchive={() => setShowArchive(true)}
+        hasArchives={archivedMonths.length > 0}
         onAddTx={() => {
           resetForm();
           setShowModal(true);
@@ -204,14 +325,14 @@ export default function Dashboard() {
       />
 
       {error && (
-        <div style={{ maxWidth: 1440, margin: "0 auto", padding: "12px 28px 0" }}>
+        <div style={{ maxWidth: 1536, margin: "0 auto", padding: "14px 32px 0" }}>
           <div
             role="alert"
             style={{
               backgroundColor: "var(--expense-bg)",
               border: "1px solid var(--expense)",
               borderRadius: 12,
-              padding: "10px 14px",
+              padding: "10px 16px",
               fontSize: 13,
               color: "var(--expense)",
               display: "flex",
@@ -228,14 +349,7 @@ export default function Dashboard() {
               type="button"
               aria-label="Tutup pesan error"
               onClick={clearError}
-              style={{
-                background: "transparent",
-                border: "none",
-                color: "var(--expense)",
-                cursor: "pointer",
-                display: "flex",
-                padding: 2,
-              }}
+              style={{ background: "transparent", border: "none", color: "var(--expense)", cursor: "pointer", display: "flex", padding: 2 }}
             >
               <X style={{ width: 14, height: 14 }} />
             </button>
@@ -244,89 +358,317 @@ export default function Dashboard() {
       )}
 
       <main
-        style={{
-          maxWidth: 1440,
-          margin: "0 auto",
-          padding: "20px 28px 52px",
-          opacity: loading ? 0.6 : 1,
-          transition: "opacity 0.3s",
-        }}
+        className="max-w-[1536px] mx-auto px-6 lg:px-8 py-6"
+        style={{ opacity: loading ? 0.6 : 1, transition: "opacity 0.3s" }}
       >
-        {/* Row 1 — 3 Summary Cards */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5 mb-4">
-          <SummaryCard
-            label="Pemasukan"
-            value={toRupiah(summary.income)}
-            trend={trendBadge(summary.income, summary.prevIncome)}
-            variant="income"
-          />
-          <SummaryCard
-            label="Pengeluaran"
-            value={toRupiah(summary.expense)}
-            trend={trendBadge(summary.expense, summary.prevExpense)}
-            variant="expense"
-          />
-          <SummaryCard
-            label="Saldo"
-            value={toRupiah(summary.balance)}
-            variant="balance"
-          />
-        </div>
+        {/* Sub-header */}
+        <div className="flex flex-wrap items-center justify-between gap-3 mb-5">
+          <div className="flex flex-wrap items-center gap-3">
+            <span style={{ fontSize: 14, fontWeight: 700, color: "var(--text)" }}>{todayLabel}</span>
+            <MonthSelect value={period} months={months} onChange={setPeriodOverride} />
+            {archivedMonths.length > 0 && (
+              <button
+                type="button"
+                onClick={() => setShowArchive(true)}
+                style={{
+                  fontSize: 12,
+                  padding: "5px 11px",
+                  borderRadius: 10,
+                  backgroundColor: "var(--card)",
+                  border: "1px solid var(--border)",
+                  color: "var(--text2)",
+                  cursor: "pointer",
+                  fontWeight: 600,
+                  display: "inline-flex",
+                  alignItems: "center",
+                  gap: 5,
+                }}
+              >
+                <Archive style={{ width: 13, height: 13 }} />
+                Arsip
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => {
+                if (confirm(`Arsipkan semua transaksi ${fmtMonth(period)}? Bulan ini akan direset ke 0.`)) {
+                  void archiveMonth(period);
+                }
+              }}
+              style={{
+                fontSize: 12,
+                padding: "5px 11px",
+                borderRadius: 10,
+                backgroundColor: "var(--expense-bg)",
+                border: "1px solid transparent",
+                color: "var(--expense)",
+                cursor: "pointer",
+                fontWeight: 600,
+              }}
+            >
+              Reset Bulan
+            </button>
+          </div>
 
-        {/* Row 2 — Chart (left wider) + Quick Form (right) */}
-        <div className="grid grid-cols-1 lg:grid-cols-[1fr_360px] gap-3.5 mb-4 items-start">
-          <DailyExpenseChart transactions={transactions} theme={theme} />
-          <QuickForm
-            txType={txType}
-            setTxType={changeType}
-            amount={amount}
-            setAmount={setAmount}
-            category={category}
-            setCategory={setCategory}
-            note={note}
-            setNote={setNote}
-            date={date}
-            setDate={setDateOverride}
-            error={formError}
-            submit={submit}
-            editingId={editingId}
-            onCancel={resetForm}
-          />
-        </div>
-
-        {/* Row 3 — Category + AI + History */}
-        <div className="grid grid-cols-1 lg:grid-cols-[290px_1fr_1.15fr] gap-3.5 items-start">
-          <ExpensesCategoryCard
-            byCategory={summary.byCategory}
-            totalExpense={summary.totalExpense}
-            period={period}
-            months={months}
-            onPeriodChange={setPeriodOverride}
-          />
-          <AiAssistantCard
-            income={summary.income}
-            expense={summary.expense}
-            balance={summary.balance}
-            byCategory={summary.byCategory}
-            transactions={transactions}
-            period={period}
-          />
-          <HistoryCard
-            allTransactions={transactions}
-            period={period}
-            months={months}
-            searchQuery={searchQuery}
-            onPeriodChange={setPeriodOverride}
-            onEdit={startEdit}
-            onRemove={remove}
-            onArchive={(month) => {
-              if (confirm(`Arsipkan semua transaksi ${fmtMonth(month)}? Bulan ini akan direset ke 0.`)) {
-                void archiveMonth(month);
-              }
+          <button
+            type="button"
+            onClick={() => {
+              resetForm();
+              setShowModal(true);
             }}
-            onShowArchive={() => setShowArchive(true)}
-            archivedMonths={archivedMonths}
-          />
+            style={{
+              display: "inline-flex",
+              alignItems: "center",
+              gap: 6,
+              borderRadius: 10,
+              padding: "7px 14px",
+              backgroundColor: "var(--card)",
+              border: "1px solid var(--border2)",
+              color: "var(--accent)",
+              fontSize: 12,
+              fontWeight: 700,
+              cursor: "pointer",
+              boxShadow: "var(--shadow-sm)",
+            }}
+          >
+            <Plus style={{ width: 14, height: 14 }} />
+            Catat Transaksi
+          </button>
+        </div>
+
+        {/* Focus Split-Screen 12-Col Grid */}
+        <div className="grid grid-cols-1 md:grid-cols-12 gap-6 items-start">
+          {/* KOLOM KIRI (7 cols): Dashboard & Insight Data */}
+          <div className="md:col-span-7 flex flex-col gap-5">
+            {/* KARTU 1: Sisa Anggaran Bulan Ini */}
+            <section
+              style={{
+                backgroundColor: "var(--card)",
+                border: "1px solid var(--border)",
+                borderRadius: 18,
+                padding: "20px 22px",
+                boxShadow: "var(--shadow-sm)",
+              }}
+            >
+              <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-center">
+                {/* Left: Main Budget / Balance */}
+                <div className="xl:col-span-5">
+                  <div className="flex items-center justify-between gap-2 mb-1">
+                    <span style={{ fontSize: 13, fontWeight: 700, color: "var(--text)" }}>
+                      {effectiveBudget > 0 ? "Sisa Anggaran Bulan Ini" : "Saldo Bulan Ini"}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={handleEditBudget}
+                      style={{
+                        display: "inline-flex",
+                        alignItems: "center",
+                        gap: 4,
+                        fontSize: 11,
+                        fontWeight: 600,
+                        color: "var(--accent)",
+                        backgroundColor: "var(--accent-dim)",
+                        border: "none",
+                        borderRadius: 99,
+                        padding: "3px 9px",
+                        cursor: "pointer",
+                      }}
+                    >
+                      <Pencil style={{ width: 10, height: 10 }} />
+                      Atur
+                    </button>
+                  </div>
+                  <p
+                    style={{
+                      fontSize: 28,
+                      fontWeight: 800,
+                      color: remainingBudget < 0 ? "var(--expense)" : "var(--text)",
+                      fontVariantNumeric: "tabular-nums",
+                      lineHeight: 1.15,
+                      margin: "0 0 4px",
+                    }}
+                  >
+                    {toRupiah(remainingBudget)}
+                  </p>
+                  <p style={{ fontSize: 11, color: "var(--muted)", margin: "0 0 12px" }}>
+                    {effectiveBudget > 0
+                      ? `tersisa dari total anggaran ${toRupiah(effectiveBudget)}`
+                      : "Ketuk Atur untuk menetapkan target anggaran bulanan"}
+                  </p>
+
+                  {/* Slim progress bar */}
+                  <div style={{ height: 7, borderRadius: 99, backgroundColor: "var(--surface2)", overflow: "hidden", marginBottom: 8 }}>
+                    <div
+                      style={{
+                        height: "100%",
+                        width: `${usedPct}%`,
+                        borderRadius: 99,
+                        backgroundColor: usedPct >= 90 ? "var(--expense)" : "var(--accent)",
+                        transition: "width 0.3s ease",
+                      }}
+                    />
+                  </div>
+                  <div style={{ fontSize: 11, color: "var(--muted)" }}>
+                    <strong style={{ color: "var(--text2)" }}>{usedPct}% Terpakai</strong> &bull; Sisa {daysLeft} hari lagi &bull; Status:{" "}
+                    <span style={{ color: usedPct >= 90 ? "var(--expense)" : "var(--income)", fontWeight: 600 }}>
+                      {usedPct >= 90 ? "Waspada" : "Aman & Sesuai Target"}
+                    </span>
+                  </div>
+                </div>
+
+                {/* Right: 3 Sub-Metrics */}
+                <div className="xl:col-span-7 grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  {/* Pemasukan */}
+                  <div
+                    style={{
+                      backgroundColor: "var(--surface)",
+                      border: "1px solid var(--border)",
+                      borderRadius: 14,
+                      padding: "12px 14px",
+                    }}
+                  >
+                    <div style={{ fontSize: 11, color: "var(--muted)", fontWeight: 500, marginBottom: 4 }}>
+                      Pemasukan
+                    </div>
+                    <div style={{ fontSize: 15, fontWeight: 700, color: "var(--text)", fontVariantNumeric: "tabular-nums", marginBottom: 6 }}>
+                      {toRupiah(summary.income)}
+                    </div>
+                    <span
+                      style={{
+                        display: "inline-block",
+                        fontSize: 10,
+                        fontWeight: 700,
+                        padding: "2px 8px",
+                        borderRadius: 99,
+                        backgroundColor: incomeTrend ? (incomeTrend.isUp ? "var(--income-bg)" : "var(--expense-bg)") : "var(--income-bg)",
+                        color: incomeTrend ? (incomeTrend.isUp ? "var(--income)" : "var(--expense)") : "var(--income)",
+                      }}
+                    >
+                      {incomeTrend ? `${incomeTrend.text} vs bln lalu` : "Bulan ini"}
+                    </span>
+                  </div>
+
+                  {/* Pengeluaran */}
+                  <div
+                    style={{
+                      backgroundColor: "var(--surface)",
+                      border: "1px solid var(--border)",
+                      borderRadius: 14,
+                      padding: "12px 14px",
+                    }}
+                  >
+                    <div style={{ fontSize: 11, color: "var(--muted)", fontWeight: 500, marginBottom: 4 }}>
+                      Pengeluaran
+                    </div>
+                    <div style={{ fontSize: 15, fontWeight: 700, color: "var(--text)", fontVariantNumeric: "tabular-nums", marginBottom: 6 }}>
+                      {toRupiah(summary.expense)}
+                    </div>
+                    <span
+                      style={{
+                        display: "inline-block",
+                        fontSize: 10,
+                        fontWeight: 700,
+                        padding: "2px 8px",
+                        borderRadius: 99,
+                        backgroundColor: "var(--accent-dim)",
+                        color: "var(--accent)",
+                      }}
+                    >
+                      {usedPct}% dari batas
+                    </span>
+                  </div>
+
+                  {/* Tabungan Terkumpul */}
+                  <div
+                    style={{
+                      backgroundColor: "var(--surface)",
+                      border: "1px solid var(--border)",
+                      borderRadius: 14,
+                      padding: "12px 14px",
+                    }}
+                  >
+                    <div style={{ fontSize: 11, color: "var(--muted)", fontWeight: 500, marginBottom: 4 }}>
+                      Tabungan Terkumpul
+                    </div>
+                    <div style={{ fontSize: 15, fontWeight: 700, color: "var(--text)", fontVariantNumeric: "tabular-nums", marginBottom: 6 }}>
+                      {toRupiah(summary.balance)}
+                    </div>
+                    <span
+                      style={{
+                        display: "inline-block",
+                        fontSize: 10,
+                        fontWeight: 700,
+                        padding: "2px 8px",
+                        borderRadius: 99,
+                        backgroundColor: savingRate >= 20 ? "var(--income-bg)" : "var(--accent-dim)",
+                        color: savingRate >= 20 ? "var(--income)" : "var(--accent)",
+                      }}
+                    >
+                      {savingRate}% Savings Rate
+                    </span>
+                  </div>
+                </div>
+              </div>
+            </section>
+
+            {/* KARTU 2: Tren Pengeluaran Harian */}
+            <DailyExpenseChart transactions={transactions} theme={theme} />
+
+            {/* KARTU 3: Evaluasi Anggaran Kategori (Budget Pacing) */}
+            <BudgetPacingCard
+              byCategory={summary.byCategory}
+              totalBudget={effectiveBudget > 0 ? effectiveBudget : summary.expense}
+            />
+
+            {/* KARTU 4: Riwayat Transaksi Terbaru */}
+            <HistoryTableCard
+              allTransactions={transactions}
+              period={period}
+              searchQuery={searchQuery}
+              onSearchChange={setSearchQuery}
+              catFilter={catFilter}
+              onCatFilterChange={setCatFilter}
+              accountMap={accountMap}
+              onEdit={startEdit}
+              onRemove={remove}
+            />
+          </div>
+
+          {/* KOLOM KANAN (5 cols): Sticky Action & AI Panel */}
+          <div className="md:col-span-5 flex flex-col gap-5 md:sticky md:top-20">
+            {/* KARTU ATAS: Catat Transaksi Cepat */}
+            <QuickForm
+              txType={txType}
+              setTxType={changeType}
+              amount={amount}
+              setAmount={setAmount}
+              category={category}
+              setCategory={setCategory}
+              note={note}
+              setNote={setNote}
+              account={account}
+              setAccount={setAccount}
+              date={date}
+              setDate={setDateOverride}
+              error={formError}
+              submit={submit}
+              editingId={editingId}
+              onCancel={resetForm}
+              byCategory={summary.byCategory}
+              totalBudget={effectiveBudget > 0 ? effectiveBudget : summary.expense}
+            />
+
+            {/* KARTU BAWAH: Wawasan KeuanganKu (AI) */}
+            <AiAssistantCard
+              income={summary.income}
+              expense={summary.expense}
+              balance={summary.balance}
+              byCategory={summary.byCategory}
+              transactions={transactions}
+              period={period}
+              budget={effectiveBudget}
+            />
+          </div>
         </div>
       </main>
 
@@ -368,160 +710,284 @@ export default function Dashboard() {
 // ─────────────────────────────────────────────────────────────────────────────
 
 function TopBar({
-  todayLabel,
   theme,
   searchQuery,
   onSearchChange,
   onToggleTheme,
+  onShowArchive,
+  hasArchives,
   onAddTx,
 }: {
-  todayLabel: string;
   theme: "light" | "dark";
   searchQuery: string;
   onSearchChange: (q: string) => void;
   onToggleTheme: () => void;
+  onShowArchive: () => void;
+  hasArchives: boolean;
   onAddTx: () => void;
 }) {
   return (
     <header
+      className="hidden md:flex sticky top-0 z-40 h-16 items-center justify-between px-8 border-b"
       style={{
-        position: "sticky",
-        top: 0,
-        zIndex: 40,
-        borderBottom: "1px solid var(--border)",
-        backgroundColor: theme === "dark" ? "rgba(18, 14, 11, 0.92)" : "rgba(250, 246, 240, 0.92)",
-        backdropFilter: "blur(16px)",
-        WebkitBackdropFilter: "blur(16px)",
+        borderColor: "var(--border)",
+        backgroundColor: "var(--card)",
+        boxShadow: "var(--shadow-sm)",
       }}
     >
-      <div
-        style={{
-          maxWidth: 1440,
-          margin: "0 auto",
-          padding: "0 28px",
-          height: 64,
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "space-between",
-          gap: 16,
-        }}
-      >
-        {/* Left: Logo + Title + Date */}
-        <div style={{ display: "flex", alignItems: "center", gap: 12, flexShrink: 0 }}>
-          <div
-            style={{
-              width: 36,
-              height: 36,
-              borderRadius: 10,
-              backgroundColor: "var(--accent)",
-              color: "#fff",
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
-              fontSize: 17,
-              fontWeight: 800,
-              flexShrink: 0,
-              boxShadow: "0 2px 8px rgba(217, 107, 39, 0.35)",
-            }}
-          >
-            K
+      {/* Left: Logo + Brand */}
+      <div className="flex items-center gap-3 shrink-0">
+        <div
+          style={{
+            width: 36,
+            height: 36,
+            borderRadius: 10,
+            backgroundColor: "var(--accent)",
+            color: "#fff",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            fontSize: 17,
+            fontWeight: 800,
+            boxShadow: "0 2px 8px rgba(217, 107, 39, 0.35)",
+          }}
+        >
+          K
+        </div>
+        <div>
+          <div style={{ fontSize: 15, fontWeight: 700, color: "var(--text)", lineHeight: 1.2 }}>
+            KeuanganKu
           </div>
-          <div>
-            <div style={{ fontSize: 15, fontWeight: 700, color: "var(--text)", lineHeight: 1.2, letterSpacing: "-0.2px" }}>
-              KeuanganKu
-            </div>
-            {todayLabel && (
-              <div style={{ fontSize: 11, color: "var(--muted)", lineHeight: 1.2 }}>
-                {todayLabel}
-              </div>
-            )}
+          <div style={{ fontSize: 11, color: "var(--muted)", lineHeight: 1.2 }}>
+            Dasbor Anggaran Pribadi
           </div>
         </div>
+      </div>
 
-        {/* Right: Search + Add + Theme toggle */}
-        <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-          <div
+      {/* Right: Search + Actions + Profile */}
+      <div className="flex items-center gap-3">
+        <div
+          className="w-72 flex items-center gap-2 rounded-full px-3.5 py-1.5"
+          style={{
+            backgroundColor: "var(--surface)",
+            border: "1px solid var(--border)",
+          }}
+        >
+          <Search style={{ width: 14, height: 14, color: "var(--muted)", flexShrink: 0 }} />
+          <input
+            type="search"
+            value={searchQuery}
+            onChange={(e) => onSearchChange(e.target.value)}
+            placeholder="Cari transaksi, kategori..."
+            aria-label="Cari transaksi atau kategori"
             style={{
-              display: "flex",
-              alignItems: "center",
-              gap: 8,
-              backgroundColor: "var(--surface)",
-              border: "1px solid var(--border)",
-              borderRadius: 99,
-              padding: "7px 14px",
-              width: 220,
-            }}
-          >
-            <Search style={{ width: 13, height: 13, color: "var(--muted)", flexShrink: 0 }} />
-            <input
-              type="search"
-              value={searchQuery}
-              onChange={(e) => onSearchChange(e.target.value)}
-              placeholder="Cari transaksi..."
-              aria-label="Cari transaksi"
-              style={{
-                flex: 1,
-                minWidth: 0,
-                border: "none",
-                outline: "none",
-                background: "transparent",
-                fontSize: 12,
-                color: "var(--text)",
-              }}
-            />
-          </div>
-
-          <button
-            type="button"
-            onClick={onAddTx}
-            style={{
-              display: "flex",
-              alignItems: "center",
-              gap: 7,
-              borderRadius: 99,
-              padding: "9px 18px",
-              backgroundColor: "var(--accent)",
-              color: "#fff",
-              fontSize: 13,
-              fontWeight: 600,
+              flex: 1,
+              minWidth: 0,
               border: "none",
-              cursor: "pointer",
-              boxShadow: "0 2px 8px rgba(217, 107, 39, 0.35)",
-              whiteSpace: "nowrap",
+              outline: "none",
+              background: "transparent",
+              fontSize: 12,
+              color: "var(--text)",
             }}
-          >
-            <Plus style={{ width: 15, height: 15 }} />
-            Tambah Transaksi
-          </button>
+          />
+        </div>
 
-          <button
-            type="button"
-            onClick={onToggleTheme}
-            aria-label={theme === "dark" ? "Aktifkan mode terang" : "Aktifkan mode gelap"}
+        <button
+          type="button"
+          onClick={hasArchives ? onShowArchive : undefined}
+          aria-label="Notifikasi dan arsip"
+          style={{
+            width: 34,
+            height: 34,
+            borderRadius: 99,
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            backgroundColor: "var(--surface)",
+            border: "1px solid var(--border)",
+            color: "var(--text2)",
+            cursor: hasArchives ? "pointer" : "default",
+          }}
+        >
+          <Bell style={{ width: 15, height: 15 }} />
+        </button>
+
+        <button
+          type="button"
+          onClick={onToggleTheme}
+          aria-label={theme === "dark" ? "Aktifkan mode terang" : "Aktifkan mode gelap"}
+          style={{
+            width: 50,
+            height: 28,
+            borderRadius: 99,
+            backgroundColor: "var(--surface2)",
+            border: "1px solid var(--border)",
+            padding: 3,
+            display: "flex",
+            alignItems: "center",
+            justifyContent: theme === "dark" ? "flex-end" : "flex-start",
+            cursor: "pointer",
+          }}
+        >
+          <span
             style={{
-              width: 38,
-              height: 38,
+              width: 20,
+              height: 20,
               borderRadius: 99,
+              backgroundColor: "var(--card)",
+              boxShadow: "var(--shadow-sm)",
               display: "flex",
               alignItems: "center",
               justifyContent: "center",
-              backgroundColor: "var(--surface)",
-              border: "1px solid var(--border)",
-              color: "var(--text2)",
-              cursor: "pointer",
-              flexShrink: 0,
+              color: "var(--accent)",
             }}
           >
-            {theme === "dark" ? <Sun style={{ width: 16, height: 16 }} /> : <Moon style={{ width: 16, height: 16 }} />}
-          </button>
+            {theme === "dark" ? <Moon style={{ width: 12, height: 12 }} /> : <Sun style={{ width: 12, height: 12 }} />}
+          </span>
+        </button>
+
+        <div
+          className="flex items-center gap-2 pl-2 pr-3 py-1 rounded-full"
+          style={{ backgroundColor: "var(--surface)", border: "1px solid var(--border)" }}
+        >
+          <div
+            style={{
+              width: 24,
+              height: 24,
+              borderRadius: 99,
+              backgroundColor: "var(--accent-dim)",
+              color: "var(--accent)",
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+            }}
+          >
+            <User style={{ width: 13, height: 13 }} />
+          </div>
+          <span style={{ fontSize: 12, fontWeight: 600, color: "var(--text)" }}>Justin</span>
         </div>
+
+        <button
+          type="button"
+          onClick={onAddTx}
+          style={{
+            display: "inline-flex",
+            alignItems: "center",
+            gap: 6,
+            borderRadius: 10,
+            padding: "7px 14px",
+            backgroundColor: "transparent",
+            border: "1px solid var(--accent)",
+            color: "var(--accent)",
+            fontSize: 12,
+            fontWeight: 700,
+            cursor: "pointer",
+            whiteSpace: "nowrap",
+          }}
+        >
+          <Plus style={{ width: 14, height: 14 }} />
+          Catat Transaksi
+        </button>
       </div>
     </header>
   );
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// QuickForm
+// BudgetPacingCard
+// ─────────────────────────────────────────────────────────────────────────────
+
+function BudgetPacingCard({
+  byCategory,
+  totalBudget,
+}: {
+  byCategory: [string, number][];
+  totalBudget: number;
+}) {
+  const categoriesToShow = useMemo(() => {
+    const map = new Map(byCategory);
+    const defaults = ["Makanan", "Transport", "Belanja", "Hiburan"];
+    const keys = [...new Set([...byCategory.map(([k]) => k), ...defaults])].slice(0, 4);
+    return keys.map((name) => {
+      const spent = map.get(name) ?? 0;
+      const weight = CAT_WEIGHTS[name] ?? 0.15;
+      const limit = totalBudget > 0 ? Math.round(totalBudget * weight) : 0;
+      const pct = limit > 0 ? Math.min(100, Math.round((spent / limit) * 100)) : 0;
+      const remaining = Math.max(0, limit - spent);
+      let statusLabel = "Aman";
+      let statusColor = "var(--income)";
+      if (limit > 0 && spent > limit) {
+        statusLabel = "Melebihi";
+        statusColor = "var(--expense)";
+      } else if (pct <= 50 && spent > 0) {
+        statusLabel = "Sangat Hemat";
+        statusColor = "var(--accent)";
+      } else if (pct <= 80) {
+        statusLabel = limit > 0 ? `Tersisa ${toShort(remaining)}` : "Aman";
+        statusColor = "var(--income)";
+      } else {
+        statusLabel = "Hampir Penuh";
+        statusColor = "var(--expense)";
+      }
+      return { name, spent, limit, pct, statusLabel, statusColor };
+    });
+  }, [byCategory, totalBudget]);
+
+  return (
+    <section
+      style={{
+        backgroundColor: "var(--card)",
+        border: "1px solid var(--border)",
+        borderRadius: 16,
+        padding: "18px 20px",
+        boxShadow: "var(--shadow-sm)",
+      }}
+    >
+      <div className="flex items-center justify-between mb-3.5">
+        <span style={{ fontSize: 13, fontWeight: 700, color: "var(--text)" }}>
+          Evaluasi Anggaran Kategori
+        </span>
+        <span style={{ fontSize: 11, color: "var(--muted)" }}>Budget Pacing</span>
+      </div>
+
+      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+        {categoriesToShow.map(({ name, spent, limit, pct, statusLabel, statusColor }) => (
+          <div
+            key={name}
+            style={{
+              backgroundColor: "var(--surface)",
+              border: "1px solid var(--border)",
+              borderRadius: 12,
+              padding: "11px 12px",
+            }}
+          >
+            <div className="flex items-center justify-between gap-2 mb-1.5">
+              <span style={{ fontSize: 12, fontWeight: 700, color: "var(--text)" }}>{name}</span>
+              <span style={{ fontSize: 10, fontWeight: 700, color: statusColor }}>{statusLabel}</span>
+            </div>
+            <div style={{ fontSize: 11, color: "var(--text2)", fontVariantNumeric: "tabular-nums", marginBottom: 7 }}>
+              <strong style={{ color: "var(--text)" }}>{toRupiah(spent)}</strong>
+              {limit > 0 ? ` / ${toRupiah(limit)}` : ""}
+            </div>
+            <div style={{ height: 5, borderRadius: 99, backgroundColor: "var(--surface2)", overflow: "hidden" }}>
+              <div
+                style={{
+                  height: "100%",
+                  width: `${pct}%`,
+                  borderRadius: 99,
+                  backgroundColor: CAT_COLORS[name] ?? "var(--accent)",
+                }}
+              />
+            </div>
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// QuickForm (Right Top Sticky Card)
 // ─────────────────────────────────────────────────────────────────────────────
 
 function QuickForm({
@@ -533,12 +999,16 @@ function QuickForm({
   setCategory,
   note,
   setNote,
+  account,
+  setAccount,
   date,
   setDate,
   error,
   submit,
   editingId,
   onCancel,
+  byCategory,
+  totalBudget,
 }: {
   txType: TxType;
   setTxType: (t: TxType) => void;
@@ -548,24 +1018,24 @@ function QuickForm({
   setCategory: (v: string) => void;
   note: string;
   setNote: (v: string) => void;
+  account: string;
+  setAccount: (v: string) => void;
   date: string;
   setDate: (v: string) => void;
   error: string;
   submit: (e: React.FormEvent) => void;
   editingId: string | null;
   onCancel: () => void;
+  byCategory: [string, number][];
+  totalBudget: number;
 }) {
-  const inp: React.CSSProperties = {
-    width: "100%",
-    outline: "none",
-    backgroundColor: "var(--surface)",
-    border: "1px solid var(--border)",
-    color: "var(--text)",
-    borderRadius: 12,
-  };
+  const numericAmount = Number(amount.replace(/[^\d]/g, "")) || 0;
+  const activeCatSpent = category ? (byCategory.find(([c]) => c === category)?.[1] ?? 0) : 0;
+  const activeCatLimit = category && totalBudget > 0 ? Math.round(totalBudget * (CAT_WEIGHTS[category] ?? 0.15)) : 0;
+  const projectedRemaining = activeCatLimit - activeCatSpent - numericAmount;
 
   return (
-    <div
+    <section
       style={{
         backgroundColor: "var(--card)",
         border: "1px solid var(--border)",
@@ -574,63 +1044,91 @@ function QuickForm({
         boxShadow: "var(--shadow-sm)",
       }}
     >
-      <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 14 }}>
-        <div
-          style={{
-            width: 28,
-            height: 28,
-            borderRadius: 8,
-            backgroundColor: "var(--accent-dim)",
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            flexShrink: 0,
-          }}
-        >
-          <Zap style={{ width: 14, height: 14, color: "var(--accent)" }} />
+      <div className="flex items-center justify-between mb-3.5">
+        <div className="flex items-center gap-2">
+          <div
+            style={{
+              width: 28,
+              height: 28,
+              borderRadius: 8,
+              backgroundColor: "var(--accent-dim)",
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+            }}
+          >
+            <PenLine style={{ width: 14, height: 14, color: "var(--accent)" }} />
+          </div>
+          <span style={{ fontSize: 14, fontWeight: 700, color: "var(--text)" }}>
+            {editingId ? "Ubah Transaksi" : "Catat Transaksi Cepat"}
+          </span>
         </div>
-        <span style={{ fontSize: 13, fontWeight: 700, color: "var(--text)" }}>
-          {editingId ? "Ubah Transaksi" : "Transaksi Cepat"}
-        </span>
+        {editingId && (
+          <button
+            type="button"
+            onClick={onCancel}
+            style={{ fontSize: 11, color: "var(--muted)", background: "transparent", border: "none", cursor: "pointer" }}
+          >
+            Batal
+          </button>
+        )}
       </div>
 
-      <form onSubmit={submit} style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-        {/* Type toggle */}
-        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 4, backgroundColor: "var(--surface)", borderRadius: 12, padding: 4 }}>
-          {(["income", "expense"] as TxType[]).map((t) => (
-            <button
-              key={t}
-              type="button"
-              onClick={() => setTxType(t)}
-              style={{
-                borderRadius: 8,
-                padding: "8px 12px",
-                fontSize: 12,
-                fontWeight: 600,
-                border: "none",
-                cursor: "pointer",
-                ...(txType === t
-                  ? {
-                      backgroundColor: "var(--card)",
-                      color: t === "income" ? "var(--income)" : "var(--expense)",
-                      boxShadow: "var(--shadow-sm)",
-                    }
-                  : { backgroundColor: "transparent", color: "var(--muted)" }),
-              }}
-            >
-              {t === "income" ? "Pemasukan" : "Pengeluaran"}
-            </button>
-          ))}
+      <form onSubmit={submit} className="flex flex-col gap-3">
+        {/* Segmented pill toggle */}
+        <div
+          style={{
+            display: "grid",
+            gridTemplateColumns: "1fr 1fr",
+            gap: 4,
+            backgroundColor: "var(--surface)",
+            border: "1px solid var(--border)",
+            borderRadius: 12,
+            padding: 4,
+          }}
+        >
+          {(["expense", "income"] as TxType[]).map((t) => {
+            const active = txType === t;
+            return (
+              <button
+                key={t}
+                type="button"
+                onClick={() => setTxType(t)}
+                style={{
+                  borderRadius: 8,
+                  padding: "8px 10px",
+                  fontSize: 12,
+                  fontWeight: 600,
+                  border: "none",
+                  cursor: "pointer",
+                  backgroundColor: active ? "var(--accent)" : "transparent",
+                  color: active ? "#fff" : "var(--text2)",
+                }}
+              >
+                {t === "expense" ? "Pengeluaran (Keluar)" : "Pemasukan (Masuk)"}
+              </button>
+            );
+          })}
         </div>
 
-        {/* Amount */}
-        <div style={{ ...inp, padding: "10px 14px", display: "flex", alignItems: "center", gap: 6 }}>
-          <span style={{ fontSize: 13, color: "var(--muted)", fontWeight: 600, flexShrink: 0 }}>Rp</span>
+        {/* Big Amount + Quick Chips */}
+        <div
+          style={{
+            backgroundColor: "var(--surface)",
+            border: "1px solid var(--border)",
+            borderRadius: 12,
+            padding: "10px 14px",
+            display: "flex",
+            alignItems: "center",
+            gap: 8,
+          }}
+        >
+          <span style={{ fontSize: 16, fontWeight: 700, color: "var(--muted)" }}>Rp</span>
           <input
             aria-label="Nominal transaksi"
             type="text"
             inputMode="numeric"
-            value={amount}
+            value={numericAmount > 0 ? numericAmount.toLocaleString("id-ID") : ""}
             onChange={(e) => setAmount(e.target.value.replace(/[^\d]/g, ""))}
             placeholder="0"
             style={{
@@ -638,99 +1136,214 @@ function QuickForm({
               border: "none",
               outline: "none",
               background: "transparent",
-              fontSize: 14,
-              fontWeight: 600,
+              fontSize: 22,
+              fontWeight: 800,
               color: "var(--text)",
               fontVariantNumeric: "tabular-nums",
             }}
           />
         </div>
 
-        {/* Category */}
-        <div style={{ position: "relative" }}>
-          <Folder
+        <div className="flex flex-wrap gap-1.5">
+          {QUICK_AMOUNTS.map((item) => (
+            <button
+              key={item.label}
+              type="button"
+              onClick={() => setAmount(String(numericAmount + item.value))}
+              style={{
+                borderRadius: 99,
+                padding: "4px 10px",
+                fontSize: 11,
+                fontWeight: 600,
+                backgroundColor: "var(--surface)",
+                border: "1px solid var(--border)",
+                color: "var(--text2)",
+                cursor: "pointer",
+              }}
+            >
+              {item.label}
+            </button>
+          ))}
+          <button
+            type="button"
+            onClick={() => setAmount("")}
             style={{
-              width: 14,
-              height: 14,
+              borderRadius: 99,
+              padding: "4px 10px",
+              fontSize: 11,
+              fontWeight: 600,
+              backgroundColor: "var(--surface)",
+              border: "1px solid var(--border)",
               color: "var(--muted)",
-              position: "absolute",
-              left: 12,
-              top: "50%",
-              transform: "translateY(-50%)",
-              pointerEvents: "none",
+              cursor: "pointer",
+              display: "inline-flex",
+              alignItems: "center",
+              gap: 3,
             }}
-          />
-          <select
-            aria-label="Kategori transaksi"
-            value={category}
-            onChange={(e) => setCategory(e.target.value)}
-            style={{ ...inp, padding: "10px 32px 10px 34px", fontSize: 12, appearance: "none", WebkitAppearance: "none" }}
           >
-            <option value="">Pilih Kategori</option>
-            {CATEGORIES[txType].map((c) => (
-              <option key={c} value={c}>{c}</option>
-            ))}
-          </select>
-          <ChevronDown
-            style={{
-              width: 14,
-              height: 14,
-              color: "var(--muted)",
-              position: "absolute",
-              right: 10,
-              top: "50%",
-              transform: "translateY(-50%)",
-              pointerEvents: "none",
-            }}
-          />
+            <RotateCcw style={{ width: 10, height: 10 }} />
+            Pas
+          </button>
+        </div>
+
+        {/* Category Grid (6 buttons) */}
+        <div>
+          <div style={{ fontSize: 11, fontWeight: 600, color: "var(--muted)", marginBottom: 6 }}>Kategori</div>
+          <div className="grid grid-cols-3 gap-2">
+            {CATEGORIES[txType].slice(0, 6).map((c) => {
+              const active = category === c;
+              return (
+                <button
+                  key={c}
+                  type="button"
+                  onClick={() => setCategory(c)}
+                  style={{
+                    display: "flex",
+                    alignItems: "center",
+                    gap: 6,
+                    padding: "8px 10px",
+                    borderRadius: 10,
+                    backgroundColor: active ? "var(--accent-dim)" : "var(--surface)",
+                    border: `1.5px solid ${active ? "var(--accent)" : "var(--border)"}`,
+                    cursor: "pointer",
+                    overflow: "hidden",
+                  }}
+                >
+                  <CatIcon name={c} size={14} color={active ? "var(--accent)" : CAT_COLORS[c]} />
+                  <span
+                    style={{
+                      fontSize: 11,
+                      fontWeight: 600,
+                      color: active ? "var(--accent)" : "var(--text2)",
+                      overflow: "hidden",
+                      textOverflow: "ellipsis",
+                      whiteSpace: "nowrap",
+                    }}
+                  >
+                    {c}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
         </div>
 
         {/* Note */}
-        <div style={{ position: "relative" }}>
-          <PenLine
-            style={{
-              width: 14,
-              height: 14,
-              color: "var(--muted)",
-              position: "absolute",
-              left: 12,
-              top: "50%",
-              transform: "translateY(-50%)",
-              pointerEvents: "none",
-            }}
-          />
+        <div
+          style={{
+            backgroundColor: "var(--surface)",
+            border: "1px solid var(--border)",
+            borderRadius: 10,
+            padding: "9px 12px",
+            display: "flex",
+            alignItems: "center",
+            gap: 8,
+          }}
+        >
+          <PenLine style={{ width: 13, height: 13, color: "var(--muted)", flexShrink: 0 }} />
           <input
             aria-label="Catatan transaksi"
             type="text"
             value={note}
             onChange={(e) => setNote(e.target.value)}
-            placeholder="Catatan (opsional)..."
-            style={{ ...inp, padding: "10px 14px 10px 34px", fontSize: 12 }}
+            placeholder="Catatan (contoh: Makan siang di warung)..."
+            style={{
+              flex: 1,
+              border: "none",
+              outline: "none",
+              background: "transparent",
+              fontSize: 12,
+              color: "var(--text)",
+            }}
           />
         </div>
 
-        {/* Date */}
-        <div style={{ position: "relative" }}>
-          <Calendar
+        {/* Date & Account */}
+        <div className="grid grid-cols-2 gap-2">
+          <div
             style={{
-              width: 14,
-              height: 14,
-              color: "var(--muted)",
-              position: "absolute",
-              left: 12,
-              top: "50%",
-              transform: "translateY(-50%)",
-              pointerEvents: "none",
+              backgroundColor: "var(--surface)",
+              border: "1px solid var(--border)",
+              borderRadius: 10,
+              padding: "8px 10px",
+              display: "flex",
+              alignItems: "center",
+              gap: 6,
             }}
-          />
-          <input
-            aria-label="Tanggal transaksi"
-            type="date"
-            value={date}
-            onChange={(e) => setDate(e.target.value)}
-            style={{ ...inp, padding: "10px 14px 10px 34px", fontSize: 12 }}
-          />
+          >
+            <Calendar style={{ width: 13, height: 13, color: "var(--muted)", flexShrink: 0 }} />
+            <input
+              aria-label="Tanggal transaksi"
+              type="date"
+              value={date}
+              onChange={(e) => setDate(e.target.value)}
+              style={{
+                flex: 1,
+                minWidth: 0,
+                border: "none",
+                outline: "none",
+                background: "transparent",
+                fontSize: 11,
+                color: "var(--text)",
+              }}
+            />
+          </div>
+
+          <div
+            style={{
+              backgroundColor: "var(--surface)",
+              border: "1px solid var(--border)",
+              borderRadius: 10,
+              padding: "8px 10px",
+              display: "flex",
+              alignItems: "center",
+              gap: 6,
+            }}
+          >
+            <Landmark style={{ width: 13, height: 13, color: "var(--muted)", flexShrink: 0 }} />
+            <select
+              aria-label="Akun atau metode pembayaran"
+              value={account}
+              onChange={(e) => setAccount(e.target.value)}
+              style={{
+                flex: 1,
+                minWidth: 0,
+                border: "none",
+                outline: "none",
+                background: "transparent",
+                fontSize: 11,
+                color: "var(--text)",
+              }}
+            >
+              {ACCOUNT_OPTIONS.map((acc) => (
+                <option key={acc} value={acc}>{acc}</option>
+              ))}
+            </select>
+          </div>
         </div>
+
+        {/* Mini Budget Alert */}
+        {txType === "expense" && category && activeCatLimit > 0 && (
+          <div
+            style={{
+              fontSize: 11,
+              color: projectedRemaining < 0 ? "var(--expense)" : "var(--accent)",
+              backgroundColor: projectedRemaining < 0 ? "var(--expense-bg)" : "var(--accent-dim)",
+              borderRadius: 10,
+              padding: "7px 10px",
+              display: "flex",
+              alignItems: "center",
+              gap: 6,
+            }}
+          >
+            <AlertTriangle style={{ width: 13, height: 13, flexShrink: 0 }} />
+            <span>
+              {projectedRemaining >= 0
+                ? `Sisa budget ${category}: ${toRupiah(projectedRemaining)} tersisa setelah dicatat`
+                : `Budget ${category} akan melebihi batas sebesar ${toRupiah(Math.abs(projectedRemaining))}`}
+            </span>
+          </div>
+        )}
 
         {error && (
           <p role="alert" style={{ fontSize: 11, color: "var(--expense)", margin: 0 }}>
@@ -738,78 +1351,53 @@ function QuickForm({
           </p>
         )}
 
-        <div style={{ display: "flex", gap: 8, marginTop: 2 }}>
-          <button
-            type="submit"
-            style={{
-              flex: 1,
-              borderRadius: 12,
-              padding: "11px 14px",
-              backgroundColor: "var(--accent)",
-              color: "#fff",
-              fontSize: 13,
-              fontWeight: 700,
-              border: "none",
-              cursor: "pointer",
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
-              gap: 7,
-              boxShadow: "0 2px 8px rgba(217, 107, 39, 0.35)",
-            }}
-          >
-            <Send style={{ width: 13, height: 13 }} />
-            {editingId ? "Simpan" : "Simpan Transaksi"}
-          </button>
-          {editingId && (
-            <button
-              type="button"
-              onClick={onCancel}
-              style={{
-                borderRadius: 12,
-                padding: "11px 14px",
-                backgroundColor: "var(--surface)",
-                color: "var(--text2)",
-                fontSize: 13,
-                border: "1px solid var(--border)",
-                cursor: "pointer",
-              }}
-            >
-              Batal
-            </button>
-          )}
-        </div>
+        <button
+          type="submit"
+          className="hover:opacity-95 transition-opacity"
+          style={{
+            width: "100%",
+            borderRadius: 12,
+            padding: "12px 16px",
+            backgroundColor: "var(--accent)",
+            color: "#fff",
+            fontSize: 13,
+            fontWeight: 700,
+            border: "none",
+            cursor: "pointer",
+            boxShadow: "0 4px 14px rgba(217, 107, 39, 0.32)",
+          }}
+        >
+          {editingId ? "Simpan Perubahan" : "Simpan Transaksi"}
+        </button>
       </form>
-    </div>
+    </section>
   );
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// HistoryCard
+// HistoryTableCard (Left Bottom Card with Search, Category Filter, Export CSV)
 // ─────────────────────────────────────────────────────────────────────────────
 
-function HistoryCard({
+function HistoryTableCard({
   allTransactions,
   period,
-  months,
   searchQuery,
-  onPeriodChange,
+  onSearchChange,
+  catFilter,
+  onCatFilterChange,
+  accountMap,
   onEdit,
   onRemove,
-  onArchive,
-  onShowArchive,
-  archivedMonths,
 }: {
   allTransactions: Transaction[];
   period: string;
-  months: MonthOption[];
   searchQuery: string;
-  onPeriodChange: (v: string) => void;
+  onSearchChange: (q: string) => void;
+  catFilter: string;
+  onCatFilterChange: (c: string) => void;
+  accountMap: Record<string, string>;
   onEdit: (tx: Transaction) => void;
   onRemove: (id: string) => void;
-  onArchive: (month: string) => void;
-  onShowArchive: () => void;
-  archivedMonths: string[];
 }) {
   const [openMenu, setOpenMenu] = useState<string | null>(null);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -835,6 +1423,7 @@ function HistoryCard({
   const query = searchQuery.trim().toLowerCase();
   const rows = allTransactions
     .filter((t) => monthKey(t.date) === period)
+    .filter((t) => (!catFilter ? true : t.category === catFilter))
     .filter((t) => {
       if (!query) return true;
       return (
@@ -845,239 +1434,276 @@ function HistoryCard({
     })
     .sort((a, b) => b.date.localeCompare(a.date) || a.id.localeCompare(b.id));
 
+  const allCategories = [...new Set([...CATEGORIES.expense, ...CATEGORIES.income])];
+
+  const handleExportCsv = () => {
+    const header = ["Tanggal", "Tipe", "Kategori", "Catatan", "Akun", "Jumlah"];
+    const lines = rows.map((t) => [
+      t.date,
+      t.type,
+      t.category,
+      `"${(t.note || "").replace(/"/g, '""')}"`,
+      `"${(accountMap[t.id] ?? "Bank Jago").replace(/"/g, '""')}"`,
+      String(t.amount),
+    ]);
+    const csv = [header.join(","), ...lines.map((l) => l.join(","))].join("\n");
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `keuanganku-${period || "transaksi"}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
   return (
-    <div
+    <section
       style={{
         backgroundColor: "var(--card)",
         border: "1px solid var(--border)",
         borderRadius: 16,
         boxShadow: "var(--shadow-sm)",
-        display: "flex",
-        flexDirection: "column",
-        minHeight: 280,
+        overflow: "hidden",
       }}
     >
       {/* Header */}
       <div
-        style={{
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "space-between",
-          padding: "14px 18px 12px",
-          borderBottom: "1px solid var(--border)",
-          flexWrap: "wrap",
-          gap: 8,
-        }}
+        className="flex flex-wrap items-center justify-between gap-3 px-5 py-3.5 border-b"
+        style={{ borderColor: "var(--border)" }}
       >
-        <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+        <span style={{ fontSize: 13, fontWeight: 700, color: "var(--text)" }}>
+          Riwayat Transaksi Terbaru
+        </span>
+
+        <div className="flex flex-wrap items-center gap-2">
           <div
+            className="flex items-center gap-1.5 rounded-lg px-2.5 py-1"
+            style={{ backgroundColor: "var(--surface)", border: "1px solid var(--border)" }}
+          >
+            <Search style={{ width: 12, height: 12, color: "var(--muted)" }} />
+            <input
+              type="search"
+              value={searchQuery}
+              onChange={(e) => onSearchChange(e.target.value)}
+              placeholder="Search..."
+              aria-label="Filter riwayat transaksi"
+              style={{
+                width: 110,
+                border: "none",
+                outline: "none",
+                background: "transparent",
+                fontSize: 11,
+                color: "var(--text)",
+              }}
+            />
+          </div>
+
+          <select
+            aria-label="Filter kategori"
+            value={catFilter}
+            onChange={(e) => onCatFilterChange(e.target.value)}
             style={{
-              width: 28,
-              height: 28,
               borderRadius: 8,
-              backgroundColor: "var(--accent-dim)",
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
+              padding: "5px 9px",
+              fontSize: 11,
+              outline: "none",
+              backgroundColor: "var(--surface)",
+              border: "1px solid var(--border)",
+              color: "var(--text2)",
+              cursor: "pointer",
             }}
           >
-            <List style={{ width: 14, height: 14, color: "var(--accent)" }} />
-          </div>
-          <span style={{ fontSize: 13, fontWeight: 700, color: "var(--text)" }}>
-            Riwayat Transaksi
-          </span>
-        </div>
+            <option value="">Semua Kategori</option>
+            {allCategories.map((c) => (
+              <option key={c} value={c}>{c}</option>
+            ))}
+          </select>
 
-        <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
-          <MonthSelect value={period} months={months} onChange={onPeriodChange} />
-          {archivedMonths.length > 0 && (
-            <button
-              type="button"
-              onClick={onShowArchive}
-              style={{
-                fontSize: 11,
-                padding: "5px 10px",
-                borderRadius: 8,
-                backgroundColor: "var(--surface)",
-                border: "1px solid var(--border)",
-                color: "var(--text2)",
-                cursor: "pointer",
-                fontWeight: 600,
-                display: "flex",
-                alignItems: "center",
-                gap: 5,
-              }}
-            >
-              <Archive style={{ width: 12, height: 12 }} />
-              Arsip
-            </button>
-          )}
           <button
             type="button"
-            onClick={() => onArchive(period)}
+            onClick={handleExportCsv}
+            disabled={rows.length === 0}
             style={{
-              fontSize: 11,
-              padding: "5px 10px",
+              display: "inline-flex",
+              alignItems: "center",
+              gap: 5,
               borderRadius: 8,
-              backgroundColor: "var(--expense)",
-              border: "none",
-              color: "#fff",
-              cursor: "pointer",
+              padding: "5px 10px",
+              fontSize: 11,
               fontWeight: 600,
+              backgroundColor: "var(--surface)",
+              border: "1px solid var(--border)",
+              color: "var(--text2)",
+              cursor: rows.length === 0 ? "default" : "pointer",
+              opacity: rows.length === 0 ? 0.5 : 1,
             }}
           >
-            Reset Bulan
+            <Download style={{ width: 12, height: 12 }} />
+            Ekspor CSV
           </button>
         </div>
       </div>
 
-      {/* Rows */}
-      <div style={{ flex: 1, overflowY: "auto", maxHeight: 340 }}>
+      {/* Table */}
+      <div style={{ overflowX: "auto", maxHeight: 360, overflowY: "auto" }}>
         {rows.length === 0 ? (
-          <div style={{ display: "flex", alignItems: "center", justifyContent: "center", padding: "48px 24px" }}>
+          <div style={{ padding: "42px 24px", textAlign: "center" }}>
             <p style={{ fontSize: 13, color: "var(--muted)", margin: 0 }}>
-              {query ? "Transaksi tidak ditemukan." : "Belum ada transaksi bulan ini."}
+              {query || catFilter ? "Transaksi tidak ditemukan." : "Belum ada transaksi bulan ini."}
             </p>
           </div>
         ) : (
-          rows.map((tx) => (
-            <div
-              key={tx.id}
-              className="hover:bg-[var(--surface)] transition-colors"
-              style={{
-                display: "flex",
-                alignItems: "center",
-                gap: 10,
-                padding: "10px 18px",
-                borderBottom: "1px solid var(--border)",
-              }}
-            >
-              <div style={{ display: "flex", alignItems: "center", gap: 4, flexShrink: 0, width: 58 }}>
-                <CalendarDays style={{ width: 11, height: 11, color: "var(--muted)" }} />
-                <span style={{ fontSize: 11, color: "var(--text2)", whiteSpace: "nowrap" }}>
-                  {fmtDate(tx.date)}
-                </span>
-              </div>
-              <div style={{ flexShrink: 0 }}>
-                <CategoryBadge cat={tx.category} />
-              </div>
-              <span
-                style={{
-                  flex: 1,
-                  fontSize: 12,
-                  color: "var(--text)",
-                  overflow: "hidden",
-                  textOverflow: "ellipsis",
-                  whiteSpace: "nowrap",
-                }}
-              >
-                {tx.note || tx.category}
-              </span>
-              <span
-                style={{
-                  fontSize: 12,
-                  fontWeight: 700,
-                  flexShrink: 0,
-                  fontVariantNumeric: "tabular-nums",
-                  color: tx.type === "income" ? "var(--income)" : "var(--expense)",
-                }}
-              >
-                {tx.type === "income" ? "+" : "-"} {toRupiah(tx.amount)}
-              </span>
-              <div style={{ position: "relative", flexShrink: 0 }} ref={openMenu === tx.id ? menuRef : undefined}>
-                <button
-                  type="button"
-                  aria-label="Aksi transaksi"
-                  aria-haspopup="menu"
-                  aria-expanded={openMenu === tx.id}
-                  onClick={() => setOpenMenu(openMenu === tx.id ? null : tx.id)}
-                  style={{
-                    padding: "4px 6px",
-                    borderRadius: 6,
-                    backgroundColor: "transparent",
-                    border: "none",
-                    cursor: "pointer",
-                    color: "var(--muted)",
-                    display: "flex",
-                    alignItems: "center",
-                  }}
+          <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 12 }}>
+            <thead>
+              <tr style={{ borderBottom: "1px solid var(--border)", color: "var(--muted)", textAlign: "left" }}>
+                <th style={{ padding: "10px 18px", fontWeight: 600, fontSize: 11 }}>Tanggal</th>
+                <th style={{ padding: "10px 12px", fontWeight: 600, fontSize: 11 }}>Kategori</th>
+                <th style={{ padding: "10px 12px", fontWeight: 600, fontSize: 11 }}>Catatan</th>
+                <th style={{ padding: "10px 12px", fontWeight: 600, fontSize: 11 }}>Akun</th>
+                <th style={{ padding: "10px 12px", fontWeight: 600, fontSize: 11, textAlign: "right" }}>Jumlah</th>
+                <th style={{ padding: "10px 14px", width: 40 }} />
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((tx) => (
+                <tr
+                  key={tx.id}
+                  className="hover:bg-[var(--surface)] transition-colors"
+                  style={{ borderBottom: "1px solid var(--border)" }}
                 >
-                  <MoreHorizontal style={{ width: 14, height: 14 }} />
-                </button>
-                {openMenu === tx.id && (
-                  <div
-                    role="menu"
+                  <td style={{ padding: "10px 18px", color: "var(--text2)", whiteSpace: "nowrap" }}>
+                    {fmtDate(tx.date)}
+                  </td>
+                  <td style={{ padding: "10px 12px" }}>
+                    <div className="flex items-center gap-2">
+                      <CatIcon name={tx.category} size={14} />
+                      <CategoryBadge cat={tx.category} />
+                    </div>
+                  </td>
+                  <td
                     style={{
-                      position: "absolute",
-                      right: 0,
-                      top: 26,
-                      zIndex: 20,
-                      borderRadius: 10,
-                      padding: "4px 0",
-                      boxShadow: "var(--shadow-lg)",
-                      minWidth: 110,
-                      backgroundColor: "var(--card2)",
-                      border: "1px solid var(--border2)",
+                      padding: "10px 12px",
+                      color: "var(--text)",
+                      maxWidth: 220,
+                      overflow: "hidden",
+                      textOverflow: "ellipsis",
+                      whiteSpace: "nowrap",
                     }}
                   >
-                    <button
-                      type="button"
-                      role="menuitem"
-                      className="hover:bg-[var(--surface)]"
-                      onClick={() => {
-                        onEdit(tx);
-                        setOpenMenu(null);
-                      }}
-                      style={{
-                        display: "flex",
-                        alignItems: "center",
-                        gap: 7,
-                        width: "100%",
-                        padding: "8px 12px",
-                        fontSize: 12,
-                        color: "var(--text)",
-                        backgroundColor: "transparent",
-                        border: "none",
-                        cursor: "pointer",
-                        textAlign: "left",
-                      }}
-                    >
-                      <Pencil style={{ width: 12, height: 12 }} />
-                      Edit
-                    </button>
-                    <button
-                      type="button"
-                      role="menuitem"
-                      className="hover:bg-[var(--surface)]"
-                      onClick={() => {
-                        onRemove(tx.id);
-                        setOpenMenu(null);
-                      }}
-                      style={{
-                        display: "flex",
-                        alignItems: "center",
-                        gap: 7,
-                        width: "100%",
-                        padding: "8px 12px",
-                        fontSize: 12,
-                        color: "var(--expense)",
-                        backgroundColor: "transparent",
-                        border: "none",
-                        cursor: "pointer",
-                        textAlign: "left",
-                      }}
-                    >
-                      <Trash2 style={{ width: 12, height: 12 }} />
-                      Hapus
-                    </button>
-                  </div>
-                )}
-              </div>
-            </div>
-          ))
+                    {tx.note || tx.category}
+                  </td>
+                  <td style={{ padding: "10px 12px", color: "var(--muted)", whiteSpace: "nowrap" }}>
+                    {accountMap[tx.id] ?? "Bank Jago"}
+                  </td>
+                  <td
+                    style={{
+                      padding: "10px 12px",
+                      textAlign: "right",
+                      fontWeight: 700,
+                      fontVariantNumeric: "tabular-nums",
+                      whiteSpace: "nowrap",
+                      color: tx.type === "income" ? "var(--income)" : "var(--expense)",
+                    }}
+                  >
+                    {tx.type === "income" ? "+" : "-"} {toRupiah(tx.amount)}
+                  </td>
+                  <td style={{ padding: "10px 14px", textAlign: "right" }}>
+                    <div style={{ position: "relative", display: "inline-block" }} ref={openMenu === tx.id ? menuRef : undefined}>
+                      <button
+                        type="button"
+                        aria-label="Aksi transaksi"
+                        aria-haspopup="menu"
+                        aria-expanded={openMenu === tx.id}
+                        onClick={() => setOpenMenu(openMenu === tx.id ? null : tx.id)}
+                        style={{
+                          padding: "4px 6px",
+                          borderRadius: 6,
+                          backgroundColor: "transparent",
+                          border: "none",
+                          cursor: "pointer",
+                          color: "var(--muted)",
+                          display: "inline-flex",
+                        }}
+                      >
+                        <MoreHorizontal style={{ width: 14, height: 14 }} />
+                      </button>
+                      {openMenu === tx.id && (
+                        <div
+                          role="menu"
+                          style={{
+                            position: "absolute",
+                            right: 0,
+                            top: 24,
+                            zIndex: 20,
+                            borderRadius: 10,
+                            padding: "4px 0",
+                            boxShadow: "var(--shadow-lg)",
+                            minWidth: 110,
+                            backgroundColor: "var(--card2)",
+                            border: "1px solid var(--border2)",
+                          }}
+                        >
+                          <button
+                            type="button"
+                            role="menuitem"
+                            className="hover:bg-[var(--surface)]"
+                            onClick={() => {
+                              onEdit(tx);
+                              setOpenMenu(null);
+                            }}
+                            style={{
+                              display: "flex",
+                              alignItems: "center",
+                              gap: 7,
+                              width: "100%",
+                              padding: "8px 12px",
+                              fontSize: 12,
+                              color: "var(--text)",
+                              backgroundColor: "transparent",
+                              border: "none",
+                              cursor: "pointer",
+                              textAlign: "left",
+                            }}
+                          >
+                            <Pencil style={{ width: 12, height: 12 }} />
+                            Edit
+                          </button>
+                          <button
+                            type="button"
+                            role="menuitem"
+                            className="hover:bg-[var(--surface)]"
+                            onClick={() => {
+                              onRemove(tx.id);
+                              setOpenMenu(null);
+                            }}
+                            style={{
+                              display: "flex",
+                              alignItems: "center",
+                              gap: 7,
+                              width: "100%",
+                              padding: "8px 12px",
+                              fontSize: 12,
+                              color: "var(--expense)",
+                              backgroundColor: "transparent",
+                              border: "none",
+                              cursor: "pointer",
+                              textAlign: "left",
+                            }}
+                          >
+                            <Trash2 style={{ width: 12, height: 12 }} />
+                            Hapus
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
         )}
       </div>
-    </div>
+    </section>
   );
 }
 
@@ -1168,7 +1794,7 @@ function TxModal({
       >
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 18 }}>
           <h2 style={{ fontSize: 15, fontWeight: 700, color: "var(--text)", margin: 0 }}>
-            {editingId ? "Ubah Transaksi" : "Tambah Transaksi"}
+            {editingId ? "Ubah Transaksi" : "Catat Transaksi"}
           </h2>
           <button
             type="button"
@@ -1193,7 +1819,7 @@ function TxModal({
 
         <form onSubmit={submit} style={{ display: "flex", flexDirection: "column", gap: 12 }}>
           <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 4, backgroundColor: "var(--surface)", borderRadius: 12, padding: 4 }}>
-            {(["income", "expense"] as TxType[]).map((t) => (
+            {(["expense", "income"] as TxType[]).map((t) => (
               <button
                 key={t}
                 type="button"
@@ -1205,13 +1831,8 @@ function TxModal({
                   fontWeight: 600,
                   border: "none",
                   cursor: "pointer",
-                  ...(txType === t
-                    ? {
-                        backgroundColor: "var(--card)",
-                        color: t === "income" ? "var(--income)" : "var(--expense)",
-                        boxShadow: "var(--shadow-sm)",
-                      }
-                    : { backgroundColor: "transparent", color: "var(--muted)" }),
+                  backgroundColor: txType === t ? "var(--accent)" : "transparent",
+                  color: txType === t ? "#fff" : "var(--muted)",
                 }}
               >
                 {t === "income" ? "Pemasukan" : "Pengeluaran"}
@@ -1300,7 +1921,7 @@ function TxModal({
                 boxShadow: "0 2px 8px rgba(217, 107, 39, 0.35)",
               }}
             >
-              {editingId ? "Simpan Perubahan" : "Tambah Transaksi"}
+              {editingId ? "Simpan Perubahan" : "Simpan Transaksi"}
             </button>
             <button
               type="button"

@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { ArrowUp, Sparkles } from "lucide-react";
+import { ArrowUp, Bot, HelpCircle, Lightbulb, Sparkles, TrendingUp } from "lucide-react";
 import { toRupiah } from "../hooks/useMonthlySummary";
 import type { Transaction } from "../hooks/useMonthlySummary";
 
@@ -14,6 +14,7 @@ interface FinancialContext {
   byCategory: [string, number][];
   transactions: Transaction[];
   period: string;
+  budget?: number;
 }
 
 interface Message {
@@ -24,10 +25,10 @@ interface Message {
 
 // ─── Suggested questions ──────────────────────────────────────────────────────
 
-const SUGGESTIONS = [
-  "Cara hemat pengeluaran bulan ini",
-  "Analisis kondisi keuanganku",
-  "Rekap bulan ini",
+const SUGGESTIONS: { label: string; icon: "tip" | "trend" | "help" }[] = [
+  { label: "Tips hemat pengeluaran", icon: "tip" },
+  { label: "Prediksi sisa bulan", icon: "trend" },
+  { label: "Berapa sisa anggaran?", icon: "help" },
 ];
 
 // ─── Answer engine ────────────────────────────────────────────────────────────
@@ -45,9 +46,6 @@ const CAT_TIPS: Record<string, (pct: number) => string> = {
   Belanja: (p) => p > 25
     ? `Belanja tembus ${p}%! Pakai aturan tunggu 24 jam sebelum checkout barang non-esensial agar belanja impulsif berkurang.`
     : `Belanja di ${p}% masih terkendali. Tetap bedakan mana kebutuhan pokok dan keinginan ya.`,
-  Tagihan: (p) => p > 25
-    ? `Tagihan sebesar ${p}% — coba audit langganan bulanan yang jarang dipakai dan matikan auto-debit yang tidak perlu.`
-    : `Tagihan di ${p}% masih terkendali. Cek berkala supaya tidak ada biaya tersembunyi.`,
   Kesehatan: () =>
     "Pengeluaran kesehatan termasuk prioritas. Manfaatkan BPJS atau asuransi kantor untuk kontrol rutin agar lebih hemat.",
 };
@@ -61,11 +59,11 @@ function getCatTip(cat: string, pct: number): string {
 
 function localAnswer(q: string, ctx: FinancialContext): string {
   const lower = q.toLowerCase();
-  const { income, expense, balance, byCategory, transactions, period } = ctx;
+  const { income, expense, balance, byCategory, transactions, period, budget } = ctx;
   const hasMonthData = income > 0 || expense > 0;
 
   if (transactions.length === 0 || !hasMonthData) {
-    return `Belum ada transaksi tercatat untuk periode ${period || "ini"}. Tambah transaksi dulu lewat tombol '+' supaya aku bisa bantu analisis!`;
+    return `Belum ada transaksi tercatat untuk periode ${period || "ini"}. Catat transaksi dulu supaya aku bisa bantu analisis!`;
   }
 
   const top1 = byCategory[0];
@@ -73,7 +71,31 @@ function localAnswer(q: string, ctx: FinancialContext): string {
   const spendRate = income > 0 ? Math.round((expense / income) * 100) : 0;
   const top1Pct = top1 && expense > 0 ? Math.round((top1[1] / expense) * 100) : 0;
 
-  // Intent 1: hemat / tips / boros / saran / atur
+  if (/prediksi|proyeksi|akhir bulan/.test(lower)) {
+    const now = new Date();
+    const day = Math.max(1, now.getDate());
+    const daysInMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
+    const avgDaily = Math.round(expense / day);
+    const projected = avgDaily * daysInMonth;
+    const cap = budget && budget > 0 ? budget : income;
+    const status = cap > 0 && projected > cap
+      ? `Berisiko melebihi batas sebesar ${toRupiah(projected - cap)}.`
+      : `Masih dalam batas aman!`;
+    return `Rata-rata pengeluaran harianmu ${toRupiah(avgDaily)}/hari, sehingga proyeksi total akhir bulan sekitar ${toRupiah(projected)}. ${status}`;
+  }
+
+  if (/anggaran|budget/.test(lower)) {
+    const cap = budget && budget > 0 ? budget : income;
+    if (cap <= 0) {
+      return `Belum ada anggaran atau pemasukan tercatat bulan ini. Atur target anggaran di kartu atas untuk memantau sisa batasmu.`;
+    }
+    const rem = cap - expense;
+    const usedPct = Math.round((expense / cap) * 100);
+    return rem >= 0
+      ? `Sisa anggaran bulan ini ${toRupiah(rem)} dari total ${toRupiah(cap)} (${usedPct}% terpakai). Pertahankan ritme belanjamu!`
+      : `Anggaran bulan ini sudah terlewati ${toRupiah(Math.abs(rem))} (${usedPct}% terpakai). Coba tahan pengeluaran di ${top1 ? top1[0] : "kategori terbesar"}.`;
+  }
+
   if (/hemat|tips|boros|saran|atur/.test(lower)) {
     if (!top1) {
       return "Belum ada pengeluaran tercatat bulan ini, jadi belum ada kategori yang perlu dipangkas. Pertahankan pola pemasukanmu!";
@@ -81,7 +103,6 @@ function localAnswer(q: string, ctx: FinancialContext): string {
     return `Pengeluaran terbesarmu ada di ${top1[0]} (${top1Pct}%, ${toRupiah(top1[1])}). ${getCatTip(top1[0], top1Pct)}`;
   }
 
-  // Intent 2: rekap / total / ringkasan / pengeluaran / berapa
   if (/rekap|total|ringkasan|pengeluaran|berapa/.test(lower)) {
     const top3 = byCategory
       .slice(0, 3)
@@ -90,25 +111,18 @@ function localAnswer(q: string, ctx: FinancialContext): string {
     return `Rekap bulan ini: pemasukan ${toRupiah(income)}, pengeluaran ${toRupiah(expense)}, dan sisa saldo ${toRupiah(balance)}.${top3 ? ` Top pengeluaran: ${top3}.` : ""}`;
   }
 
-  // Intent 3: analisis / kondisi / sehat / evaluasi
   if (/analisis|kondisi|sehat|evaluasi/.test(lower)) {
     if (income === 0) {
       return `Pengeluaranmu sudah ${toRupiah(expense)}, tapi pemasukan bulan ini masih Rp 0. Catat pemasukanmu dulu agar rasio keuangannya bisa dihitung.`;
     }
     let status: string;
-    if (spendRate > 100) {
-      status = `Pengeluaranmu tembus ${spendRate}% dari pemasukan (defisit).`;
-    } else if (spendRate > 80) {
-      status = `Pengeluaran sudah ${spendRate}% dari pemasukan — cukup ketat, ruang nabungnya tipis.`;
-    } else if (spendRate > 50) {
-      status = `Pengeluaran ${spendRate}% dari pemasukan — kondisimu cukup stabil.`;
-    } else {
-      status = `Pengeluaran cuma ${spendRate}% dari pemasukan — keuanganmu sangat sehat!`;
-    }
+    if (spendRate > 100) status = `Pengeluaranmu tembus ${spendRate}% dari pemasukan (defisit).`;
+    else if (spendRate > 80) status = `Pengeluaran sudah ${spendRate}% dari pemasukan — cukup ketat, ruang nabungnya tipis.`;
+    else if (spendRate > 50) status = `Pengeluaran ${spendRate}% dari pemasukan — kondisimu cukup stabil.`;
+    else status = `Pengeluaran cuma ${spendRate}% dari pemasukan — keuanganmu sangat sehat!`;
     return `${status} Kamu berhasil menyisihkan ${savingRate}% (${toRupiah(balance)}) bulan ini.`;
   }
 
-  // Intent 4: sisa / saldo / uangku
   if (/sisa|saldo|uangku/.test(lower)) {
     if (balance < 0) {
       return `Saldo bulan ini minus ${toRupiah(Math.abs(balance))}. Coba tekan pengeluaran di ${top1 ? top1[0] : "kategori terbesar"} agar arus kas kembali positif.`;
@@ -122,8 +136,7 @@ function localAnswer(q: string, ctx: FinancialContext): string {
     return `Sisa saldo saat ini ${toRupiah(balance)} (${savingRate}% dari pemasukan tersimpan). ${note}`;
   }
 
-  // Fallback
-  return `Aku belum menangkap maksudnya nih. Coba tanya "cara hemat pengeluaran bulan ini", "analisis kondisi keuanganku", "rekap bulan ini", atau "berapa sisa saldo?".`;
+  return `Coba tanyakan "Tips hemat pengeluaran", "Prediksi sisa bulan", "Berapa sisa anggaran?", atau "Analisis kondisi keuanganku".`;
 }
 
 // ─── Component ────────────────────────────────────────────────────────────────
@@ -135,12 +148,23 @@ export function AiAssistantCard({
   byCategory,
   transactions,
   period,
+  budget,
 }: FinancialContext) {
   const [input, setInput] = useState("");
   const [messages, setMessages] = useState<Message[]>([]);
   const [loading, setLoading] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
+
+  const effectiveCap = budget && budget > 0 ? budget : income;
+  const budgetPct = effectiveCap > 0 ? Math.round((expense / effectiveCap) * 100) : 0;
+  const savingRate = income > 0 ? Math.round((balance / income) * 100) : 0;
+  const topCat = byCategory[0]?.[0];
+
+  const introSummary =
+    expense === 0 && income === 0
+      ? "Halo! Belum ada transaksi bulan ini. Catat transaksi pertamamu agar aku bisa memberi insight otomatis."
+      : `Halo! Pengeluaranmu bulan ini di ${toRupiah(expense)}${effectiveCap > 0 ? ` (${budgetPct}% dari batas)` : ""}. ${income > 0 ? `Kamu berhasil menabung ${savingRate}% dari pemasukan!` : ""}${topCat ? ` Terbesar di ${topCat}.` : ""} Ada yang ingin ditanyakan?`;
 
   async function handleSend(text?: string) {
     const q = (text ?? input).trim();
@@ -150,8 +174,8 @@ export function AiAssistantCard({
     setMessages((prev) => [...prev, { id: crypto.randomUUID(), role: "user", text: q }]);
     setLoading(true);
 
-    await new Promise((r) => setTimeout(r, 300));
-    const answer = localAnswer(q, { income, expense, balance, byCategory, transactions, period });
+    await new Promise((r) => setTimeout(r, 280));
+    const answer = localAnswer(q, { income, expense, balance, byCategory, transactions, period, budget });
 
     setMessages((prev) => [...prev, { id: crypto.randomUUID(), role: "assistant", text: answer }]);
     setLoading(false);
@@ -165,8 +189,6 @@ export function AiAssistantCard({
     }
   }
 
-  const hasMessages = messages.length > 0;
-
   return (
     <section
       style={{
@@ -174,22 +196,12 @@ export function AiAssistantCard({
         overflow: "hidden",
         display: "flex",
         flexDirection: "column",
-        position: "relative",
-        minHeight: 280,
         backgroundColor: "var(--card)",
         border: "1px solid var(--border)",
         boxShadow: "var(--shadow-sm)",
       }}
     >
-      <div
-        style={{
-          display: "flex",
-          flexDirection: "column",
-          flex: 1,
-          padding: "18px 20px",
-          gap: 14,
-        }}
-      >
+      <div style={{ display: "flex", flexDirection: "column", padding: "18px 20px", gap: 12 }}>
         {/* Header */}
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
           <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
@@ -219,68 +231,55 @@ export function AiAssistantCard({
               color: "var(--income)",
               borderRadius: 99,
               padding: "3px 9px",
+              display: "inline-flex",
+              alignItems: "center",
+              gap: 4,
             }}
           >
-            ● Online
+            Online
+            <Sparkles style={{ width: 10, height: 10 }} />
           </span>
         </div>
 
-        {/* Hero / empty state */}
-        {!hasMessages && (
-          <div style={{ flex: 1 }}>
-            <p style={{ fontSize: 12, color: "var(--accent)", fontWeight: 600, marginBottom: 4 }}>
-              Hai, KeuanganKu
-            </p>
-            <h2
-              style={{
-                fontSize: 18,
-                fontWeight: 700,
-                color: "var(--text)",
-                lineHeight: 1.3,
-                margin: "0 0 6px",
-              }}
-            >
-              Ada yang ingin kamu ketahui?
-            </h2>
-            <p style={{ fontSize: 12, color: "var(--muted)", lineHeight: 1.5, margin: 0 }}>
-              Tanyakan sesuatu tentang kondisi keuangan dan kebiasaan pengeluaranmu.
-            </p>
-
-            {/* Quick prompt pills */}
-            <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginTop: 14 }}>
-              {SUGGESTIONS.map((s) => (
-                <button
-                  key={s}
-                  type="button"
-                  onClick={() => void handleSend(s)}
-                  style={{
-                    fontSize: 11,
-                    fontWeight: 500,
-                    color: "var(--text2)",
-                    backgroundColor: "var(--surface)",
-                    border: "1px solid var(--border)",
-                    borderRadius: 99,
-                    padding: "5px 11px",
-                    cursor: "pointer",
-                  }}
-                >
-                  {s}
-                </button>
-              ))}
-            </div>
-          </div>
-        )}
-
-        {/* Conversation */}
-        {hasMessages && (
+        {/* Welcome bubble (when no chat yet) */}
+        {messages.length === 0 ? (
           <div
             style={{
-              flex: 1,
+              display: "flex",
+              alignItems: "flex-start",
+              gap: 10,
+              backgroundColor: "var(--surface)",
+              border: "1px solid var(--border)",
+              borderRadius: 14,
+              padding: "12px 14px",
+            }}
+          >
+            <div
+              style={{
+                width: 32,
+                height: 32,
+                borderRadius: 10,
+                backgroundColor: "var(--accent-dim)",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                flexShrink: 0,
+              }}
+            >
+              <Bot style={{ width: 17, height: 17, color: "var(--accent)" }} />
+            </div>
+            <p style={{ fontSize: 12, color: "var(--text)", lineHeight: 1.55, margin: 0 }}>
+              {introSummary}
+            </p>
+          </div>
+        ) : (
+          <div
+            style={{
               overflowY: "auto",
               display: "flex",
               flexDirection: "column",
-              gap: 10,
-              maxHeight: 180,
+              gap: 8,
+              maxHeight: 185,
               paddingRight: 2,
             }}
           >
@@ -292,14 +291,14 @@ export function AiAssistantCard({
                   justifyContent: msg.role === "user" ? "flex-end" : "flex-start",
                 }}
               >
-                {msg.role === "assistant" && (
+                {msg.role === "assistant" ? (
                   <div style={{ display: "flex", alignItems: "flex-start", gap: 8, maxWidth: "92%" }}>
                     <div
                       style={{
                         flexShrink: 0,
-                        width: 22,
-                        height: 22,
-                        borderRadius: 99,
+                        width: 24,
+                        height: 24,
+                        borderRadius: 8,
                         backgroundColor: "var(--accent-dim)",
                         display: "flex",
                         alignItems: "center",
@@ -307,7 +306,7 @@ export function AiAssistantCard({
                         marginTop: 2,
                       }}
                     >
-                      <Sparkles style={{ width: 11, height: 11, color: "var(--accent)" }} />
+                      <Bot style={{ width: 13, height: 13, color: "var(--accent)" }} />
                     </div>
                     <p
                       style={{
@@ -324,8 +323,7 @@ export function AiAssistantCard({
                       {msg.text}
                     </p>
                   </div>
-                )}
-                {msg.role === "user" && (
+                ) : (
                   <span
                     style={{
                       fontSize: 12,
@@ -346,16 +344,16 @@ export function AiAssistantCard({
               <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
                 <div
                   style={{
-                    width: 22,
-                    height: 22,
-                    borderRadius: 99,
+                    width: 24,
+                    height: 24,
+                    borderRadius: 8,
                     backgroundColor: "var(--accent-dim)",
                     display: "flex",
                     alignItems: "center",
                     justifyContent: "center",
                   }}
                 >
-                  <Sparkles style={{ width: 11, height: 11, color: "var(--accent)" }} />
+                  <Bot style={{ width: 13, height: 13, color: "var(--accent)" }} />
                 </div>
                 <div style={{ display: "flex", gap: 4 }}>
                   {[0, 1, 2].map((n) => (
@@ -378,6 +376,35 @@ export function AiAssistantCard({
           </div>
         )}
 
+        {/* Quick prompt chips */}
+        <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
+          {SUGGESTIONS.map(({ label, icon }) => (
+            <button
+              key={label}
+              type="button"
+              onClick={() => void handleSend(label)}
+              style={{
+                fontSize: 11,
+                fontWeight: 500,
+                color: "var(--text2)",
+                backgroundColor: "var(--surface)",
+                border: "1px solid var(--border)",
+                borderRadius: 99,
+                padding: "5px 10px",
+                cursor: "pointer",
+                display: "inline-flex",
+                alignItems: "center",
+                gap: 5,
+              }}
+            >
+              {icon === "tip" && <Lightbulb style={{ width: 11, height: 11, color: "var(--accent)" }} />}
+              {icon === "trend" && <TrendingUp style={{ width: 11, height: 11, color: "var(--accent)" }} />}
+              {icon === "help" && <HelpCircle style={{ width: 11, height: 11, color: "var(--accent)" }} />}
+              {label}
+            </button>
+          ))}
+        </div>
+
         {/* Input */}
         <div
           style={{
@@ -386,8 +413,8 @@ export function AiAssistantCard({
             gap: 8,
             backgroundColor: "var(--surface)",
             border: "1px solid var(--border)",
-            borderRadius: 99,
-            padding: "6px 6px 6px 14px",
+            borderRadius: 12,
+            padding: "6px 6px 6px 12px",
           }}
         >
           <input
@@ -396,7 +423,7 @@ export function AiAssistantCard({
             value={input}
             onChange={(e) => setInput(e.target.value)}
             onKeyDown={handleKeyDown}
-            placeholder="Tanyakan sesuatu..."
+            placeholder="Tanyakan asisten keuangan..."
             disabled={loading}
             style={{
               flex: 1,
@@ -407,7 +434,7 @@ export function AiAssistantCard({
               color: "var(--text)",
               opacity: loading ? 0.5 : 1,
             }}
-            aria-label="Pertanyaan keuangan"
+            aria-label="Pertanyaan asisten keuangan"
           />
           <button
             type="button"
@@ -418,11 +445,11 @@ export function AiAssistantCard({
               flexShrink: 0,
               width: 30,
               height: 30,
-              borderRadius: 99,
+              borderRadius: 8,
               backgroundColor: "var(--accent)",
               border: "none",
               cursor: !input.trim() || loading ? "default" : "pointer",
-              opacity: !input.trim() || loading ? 0.35 : 1,
+              opacity: !input.trim() || loading ? 0.4 : 1,
               display: "flex",
               alignItems: "center",
               justifyContent: "center",
