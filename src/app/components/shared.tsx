@@ -670,6 +670,7 @@ export function ArchiveModal({
 
   return (
     <div
+      className={fullScreen ? undefined : "kk-fade-in"}
       style={
         fullScreen
           ? { position: "fixed", inset: 0, zIndex: 100, backgroundColor: "var(--bg)", display: "flex", flexDirection: "column" }
@@ -693,6 +694,7 @@ export function ArchiveModal({
         role="dialog"
         aria-modal="true"
         aria-label="Arsip Transaksi"
+        className={fullScreen ? "kk-tab-in" : "liquid-glass-strong kk-modal-in"}
         style={
           fullScreen
             ? { flex: 1, display: "flex", flexDirection: "column", overflow: "hidden" }
@@ -700,10 +702,8 @@ export function ArchiveModal({
                 width: "100%",
                 maxWidth: 640,
                 maxHeight: "82vh",
-                borderRadius: 20,
-                backgroundColor: "var(--card)",
-                border: "1px solid var(--border)",
-                boxShadow: "var(--shadow-lg)",
+                borderRadius: 22,
+                border: "1px solid var(--glass-border)",
                 display: "flex",
                 flexDirection: "column",
                 overflow: "hidden",
@@ -718,7 +718,7 @@ export function ArchiveModal({
             justifyContent: "space-between",
             padding: fullScreen ? "16px 16px 12px" : "18px 22px 14px",
             borderBottom: "1px solid var(--border)",
-            backgroundColor: fullScreen ? "var(--bg)" : "var(--card)",
+            backgroundColor: fullScreen ? "var(--bg)" : "transparent",
             flexShrink: 0,
           }}
         >

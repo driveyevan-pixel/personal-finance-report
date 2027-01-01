@@ -228,7 +228,7 @@ export default function MobileDashboard({ txStore }: { txStore: UseTransactionsR
 
   return (
     <div style={{ minHeight: "100vh", backgroundColor: "var(--bg)", color: "var(--text)" }}>
-      <div className="pb-24">
+      <div className="pb-28">
         {error && (
           <div
             role="alert"
@@ -262,69 +262,75 @@ export default function MobileDashboard({ txStore }: { txStore: UseTransactionsR
         )}
 
         {activeTab === "home" && (
-          <BerandaTab
-            theme={theme}
-            toggleTheme={toggleTheme}
-            todayLabel={todayLabel}
-            todayIso={clientToday}
-            summary={summary}
-            transactions={transactions}
-            loading={loading}
-            customBudget={customBudget}
-            onUpdateBudget={updateBudget}
-            dismissedTip={dismissedTip}
-            onDismissTip={() => setDismissedTip(true)}
-            onOpenArchive={() => setShowArchive(true)}
-            hasArchives={archivedMonths.length > 0}
-            onEdit={startEdit}
-            onRemove={remove}
-            onViewAll={() => setActiveTab("analisis")}
-          />
+          <div key="home" className="kk-tab-in">
+            <BerandaTab
+              theme={theme}
+              toggleTheme={toggleTheme}
+              todayLabel={todayLabel}
+              todayIso={clientToday}
+              summary={summary}
+              transactions={transactions}
+              loading={loading}
+              customBudget={customBudget}
+              onUpdateBudget={updateBudget}
+              dismissedTip={dismissedTip}
+              onDismissTip={() => setDismissedTip(true)}
+              onOpenArchive={() => setShowArchive(true)}
+              hasArchives={archivedMonths.length > 0}
+              onEdit={startEdit}
+              onRemove={remove}
+              onViewAll={() => setActiveTab("analisis")}
+            />
+          </div>
         )}
 
         {activeTab === "tambah" && (
-          <CatatTab
-            txType={txType}
-            setTxType={(t) => {
-              setTxType(t);
-              setCategory("");
-            }}
-            amount={amount}
-            setAmount={setAmount}
-            category={category}
-            setCategory={setCategory}
-            note={note}
-            setNote={setNote}
-            date={date}
-            setDate={setDateOverride}
-            error={formError}
-            submit={submit}
-            editingId={editingId}
-            onCancel={() => {
-              resetForm();
-              setActiveTab("home");
-            }}
-          />
+          <div key="tambah" className="kk-tab-in">
+            <CatatTab
+              txType={txType}
+              setTxType={(t) => {
+                setTxType(t);
+                setCategory("");
+              }}
+              amount={amount}
+              setAmount={setAmount}
+              category={category}
+              setCategory={setCategory}
+              note={note}
+              setNote={setNote}
+              date={date}
+              setDate={setDateOverride}
+              error={formError}
+              submit={submit}
+              editingId={editingId}
+              onCancel={() => {
+                resetForm();
+                setActiveTab("home");
+              }}
+            />
+          </div>
         )}
 
         {activeTab === "analisis" && (
-          <AnalisisTab
-            period={period}
-            months={months}
-            setPeriod={setPeriodOverride}
-            summary={summary}
-            transactions={transactions}
-            customBudget={customBudget}
-            onEdit={startEdit}
-            onRemove={remove}
-            archivedMonths={archivedMonths}
-            onArchive={(month) => {
-              if (confirm(`Arsipkan semua transaksi ${fmtMonth(month)}? Bulan ini akan direset ke 0.`)) {
-                void archiveMonth(month);
-              }
-            }}
-            onShowArchive={() => setShowArchive(true)}
-          />
+          <div key="analisis" className="kk-tab-in">
+            <AnalisisTab
+              period={period}
+              months={months}
+              setPeriod={setPeriodOverride}
+              summary={summary}
+              transactions={transactions}
+              customBudget={customBudget}
+              onEdit={startEdit}
+              onRemove={remove}
+              archivedMonths={archivedMonths}
+              onArchive={(month) => {
+                if (confirm(`Arsipkan semua transaksi ${fmtMonth(month)}? Bulan ini akan direset ke 0.`)) {
+                  void archiveMonth(month);
+                }
+              }}
+              onShowArchive={() => setShowArchive(true)}
+            />
+          </div>
         )}
       </div>
 
@@ -356,15 +362,14 @@ function BottomNav({ activeTab, onTabChange }: { activeTab: Tab; onTabChange: (t
   return (
     <nav
       aria-label="Navigasi utama"
-      className="fixed bottom-0 left-0 right-0 z-50 flex items-center justify-around"
+      className="fixed z-50 flex items-center justify-around liquid-glass"
       style={{
-        backgroundColor: "var(--card)",
-        boxShadow: "0 -4px 20px rgba(0, 0, 0, 0.08)",
-        borderTop: "1px solid var(--border)",
-        borderTopLeftRadius: 20,
-        borderTopRightRadius: 20,
-        height: 70,
-        paddingBottom: "env(safe-area-inset-bottom)",
+        left: 14,
+        right: 14,
+        bottom: "max(12px, env(safe-area-inset-bottom))",
+        borderRadius: 28,
+        border: "1px solid var(--glass-border)",
+        height: 66,
       }}
     >
       {tabs.map(({ key, label, isCta }) => {
@@ -373,6 +378,7 @@ function BottomNav({ activeTab, onTabChange }: { activeTab: Tab; onTabChange: (t
           <button
             key={key}
             type="button"
+            className="kk-pressable"
             onClick={() => onTabChange(key)}
             style={{
               flex: 1,
@@ -532,7 +538,7 @@ function BerandaTab({
           </div>
           <div>
             <div style={{ fontSize: 15, fontWeight: 700, color: "var(--text)", lineHeight: 1.2 }}>
-              Halo, KeuanganKu
+              KeuanganKu
             </div>
             <div style={{ fontSize: 11, color: "var(--muted)", lineHeight: 1.3 }}>{todayLabel}</div>
           </div>
@@ -705,7 +711,7 @@ function BerandaTab({
           </div>
         </div>
         <div style={{ textAlign: "center", fontSize: 11, color: "var(--text2)", fontWeight: 500, padding: "2px 0" }}>
-          Tingkat Tabungan: <strong style={{ color: "var(--text)" }}>{savingRate}%</strong> ({healthStatus})
+          Tingkat Tabungan: <strong style={{ color: "var(--text)" }}>{savingRate}%</strong>{summary.income > 0 ? ` (${healthStatus})` : ""}
         </div>
       </div>
 

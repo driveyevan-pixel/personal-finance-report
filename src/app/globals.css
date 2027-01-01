@@ -33,6 +33,14 @@
   --shadow-md:    0 4px 12px rgba(36, 25, 20, 0.08);
   --shadow-lg:    0 8px 32px rgba(36, 25, 20, 0.12);
 
+  /* Liquid Glass — Light */
+  --glass-bg:        rgba(255, 255, 255, 0.72);
+  --glass-bg-strong: rgba(255, 255, 255, 0.86);
+  --glass-border:    rgba(255, 255, 255, 0.75);
+  --glass-edge:      rgba(36, 25, 20, 0.08);
+  --glass-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.85);
+  --glass-shadow:    0 8px 32px rgba(36, 25, 20, 0.10);
+
   --badge-makanan-bg:    rgba(217, 107, 39, 0.12);  --badge-makanan-fg:    #8B3A0A;
   --badge-transport-bg:  rgba(37, 99, 150, 0.12);   --badge-transport-fg:  #174A7A;
   --badge-belanja-bg:    rgba(146, 100, 10, 0.12);  --badge-belanja-fg:    #6B4800;
@@ -78,6 +86,14 @@
   --shadow-md:    0 4px 12px rgba(0, 0, 0, 0.5);
   --shadow-lg:    0 8px 32px rgba(0, 0, 0, 0.6);
 
+  /* Liquid Glass — Dark */
+  --glass-bg:        rgba(30, 24, 20, 0.72);
+  --glass-bg-strong: rgba(30, 24, 20, 0.86);
+  --glass-border:    rgba(255, 255, 255, 0.12);
+  --glass-edge:      rgba(255, 255, 255, 0.08);
+  --glass-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.10);
+  --glass-shadow:    0 8px 32px rgba(0, 0, 0, 0.48);
+
   --badge-makanan-bg:    rgba(217, 107, 39, 0.18);  --badge-makanan-fg:    #F5A060;
   --badge-transport-bg:  rgba(80, 140, 200, 0.18);  --badge-transport-fg:  #70B0E0;
   --badge-belanja-bg:    rgba(200, 160, 40, 0.18);  --badge-belanja-fg:    #F0C040;
@@ -120,4 +136,88 @@ input, select, textarea { color-scheme: light; }
 select option {
   background-color: var(--card);
   color: var(--text);
+}
+
+/* Liquid Glass utility classes for floating functional layer */
+.liquid-glass {
+  background-color: var(--glass-bg);
+  backdrop-filter: blur(24px) saturate(1.4);
+  -webkit-backdrop-filter: blur(24px) saturate(1.4);
+  box-shadow: var(--glass-highlight), var(--glass-shadow);
+}
+
+.liquid-glass-strong {
+  background-color: var(--glass-bg-strong);
+  backdrop-filter: blur(28px) saturate(1.45);
+  -webkit-backdrop-filter: blur(28px) saturate(1.45);
+  box-shadow: var(--glass-highlight), var(--glass-shadow);
+}
+
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  .liquid-glass,
+  .liquid-glass-strong {
+    background-color: var(--card);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    box-shadow: var(--shadow-md);
+  }
+}
+
+/* Purposeful Motion (brief, interruptible, tactile) */
+@keyframes kk-fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes kk-modal-in {
+  from { opacity: 0; transform: translateY(8px) scale(0.97); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@keyframes kk-pop-in {
+  from { opacity: 0; transform: translateY(-4px) scale(0.96); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@keyframes kk-tab-in {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.kk-fade-in {
+  animation: kk-fade-in 0.16s ease-out both;
+}
+
+.kk-modal-in {
+  animation: kk-modal-in 0.2s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.kk-pop-in {
+  transform-origin: top right;
+  animation: kk-pop-in 0.14s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.kk-tab-in {
+  animation: kk-tab-in 0.18s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.kk-pressable {
+  transition: transform 0.14s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.14s ease;
+}
+.kk-pressable:active {
+  transform: scale(0.97);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .kk-fade-in,
+  .kk-modal-in,
+  .kk-pop-in,
+  .kk-tab-in {
+    animation: none !important;
+  }
+  .kk-pressable,
+  .kk-pressable:active {
+    transition: none !important;
+    transform: none !important;
+  }
 }

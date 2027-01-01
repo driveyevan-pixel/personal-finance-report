@@ -27,7 +27,6 @@ import {
   Tag,
   Trash2,
   TrendingUp,
-  User,
   Utensils,
   Wallet,
   X,
@@ -63,7 +62,7 @@ import { useTransactions, type TransactionInput } from "../hooks/useTransactions
 const noopSubscribe = () => () => {};
 const BUDGET_STORAGE_KEY = "keuanganku_monthly_budget";
 const ACCOUNTS_STORAGE_KEY = "keuanganku_tx_accounts";
-const ACCOUNT_OPTIONS = ["Bank Jago (Utama)", "Tunai", "QRIS Jago", "Transfer Bank"];
+const ACCOUNT_OPTIONS = ["Rekening", "Tunai", "QRIS", "E-Wallet"];
 
 const QUICK_AMOUNTS = [
   { label: "+10rb", value: 10_000 },
@@ -366,13 +365,16 @@ export default function Dashboard() {
           <div className="flex flex-wrap items-center gap-3">
             <span style={{ fontSize: 14, fontWeight: 700, color: "var(--text)" }}>{todayLabel}</span>
             <MonthSelect value={period} months={months} onChange={setPeriodOverride} />
+          </div>
+
+          <div className="flex items-center gap-2">
             {archivedMonths.length > 0 && (
               <button
                 type="button"
                 onClick={() => setShowArchive(true)}
                 style={{
                   fontSize: 12,
-                  padding: "5px 11px",
+                  padding: "6px 12px",
                   borderRadius: 10,
                   backgroundColor: "var(--card)",
                   border: "1px solid var(--border)",
@@ -397,7 +399,7 @@ export default function Dashboard() {
               }}
               style={{
                 fontSize: 12,
-                padding: "5px 11px",
+                padding: "6px 12px",
                 borderRadius: 10,
                 backgroundColor: "var(--expense-bg)",
                 border: "1px solid transparent",
@@ -409,31 +411,6 @@ export default function Dashboard() {
               Reset Bulan
             </button>
           </div>
-
-          <button
-            type="button"
-            onClick={() => {
-              resetForm();
-              setShowModal(true);
-            }}
-            style={{
-              display: "inline-flex",
-              alignItems: "center",
-              gap: 6,
-              borderRadius: 10,
-              padding: "7px 14px",
-              backgroundColor: "var(--card)",
-              border: "1px solid var(--border2)",
-              color: "var(--accent)",
-              fontSize: 12,
-              fontWeight: 700,
-              cursor: "pointer",
-              boxShadow: "var(--shadow-sm)",
-            }}
-          >
-            <Plus style={{ width: 14, height: 14 }} />
-            Catat Transaksi
-          </button>
         </div>
 
         {/* Focus Split-Screen 12-Col Grid */}
@@ -509,10 +486,7 @@ export default function Dashboard() {
                     />
                   </div>
                   <div style={{ fontSize: 11, color: "var(--muted)" }}>
-                    <strong style={{ color: "var(--text2)" }}>{usedPct}% Terpakai</strong> &bull; Sisa {daysLeft} hari lagi &bull; Status:{" "}
-                    <span style={{ color: usedPct >= 90 ? "var(--expense)" : "var(--income)", fontWeight: 600 }}>
-                      {usedPct >= 90 ? "Waspada" : "Aman & Sesuai Target"}
-                    </span>
+                    <strong style={{ color: "var(--text2)" }}>{usedPct}% Terpakai</strong> &bull; Sisa {daysLeft} hari lagi
                   </div>
                 </div>
 
@@ -728,11 +702,9 @@ function TopBar({
 }) {
   return (
     <header
-      className="hidden md:flex sticky top-0 z-40 h-16 items-center justify-between px-8 border-b"
+      className="hidden md:flex sticky top-0 z-40 h-16 items-center justify-between px-8 border-b liquid-glass"
       style={{
-        borderColor: "var(--border)",
-        backgroundColor: "var(--card)",
-        boxShadow: "var(--shadow-sm)",
+        borderColor: "var(--glass-edge)",
       }}
     >
       {/* Left: Logo + Brand */}
@@ -846,27 +818,6 @@ function TopBar({
           </span>
         </button>
 
-        <div
-          className="flex items-center gap-2 pl-2 pr-3 py-1 rounded-full"
-          style={{ backgroundColor: "var(--surface)", border: "1px solid var(--border)" }}
-        >
-          <div
-            style={{
-              width: 24,
-              height: 24,
-              borderRadius: 99,
-              backgroundColor: "var(--accent-dim)",
-              color: "var(--accent)",
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
-            }}
-          >
-            <User style={{ width: 13, height: 13 }} />
-          </div>
-          <span style={{ fontSize: 12, fontWeight: 600, color: "var(--text)" }}>Justin</span>
-        </div>
-
         <button
           type="button"
           onClick={onAddTx}
@@ -876,9 +827,9 @@ function TopBar({
             gap: 6,
             borderRadius: 10,
             padding: "7px 14px",
-            backgroundColor: "transparent",
-            border: "1px solid var(--accent)",
-            color: "var(--accent)",
+            backgroundColor: "var(--accent)",
+            border: "none",
+            color: "#fff",
             fontSize: 12,
             fontWeight: 700,
             cursor: "pointer",
@@ -1353,7 +1304,7 @@ function QuickForm({
 
         <button
           type="submit"
-          className="hover:opacity-95 transition-opacity"
+          className="kk-pressable hover:opacity-95 transition-opacity"
           style={{
             width: "100%",
             borderRadius: 12,
@@ -1443,7 +1394,7 @@ function HistoryTableCard({
       t.type,
       t.category,
       `"${(t.note || "").replace(/"/g, '""')}"`,
-      `"${(accountMap[t.id] ?? "Bank Jago").replace(/"/g, '""')}"`,
+      `"${(accountMap[t.id] ?? "—").replace(/"/g, '""')}"`,
       String(t.amount),
     ]);
     const csv = [header.join(","), ...lines.map((l) => l.join(","))].join("\n");
@@ -1593,7 +1544,7 @@ function HistoryTableCard({
                     {tx.note || tx.category}
                   </td>
                   <td style={{ padding: "10px 12px", color: "var(--muted)", whiteSpace: "nowrap" }}>
-                    {accountMap[tx.id] ?? "Bank Jago"}
+                    {accountMap[tx.id] ?? "—"}
                   </td>
                   <td
                     style={{
@@ -1630,17 +1581,16 @@ function HistoryTableCard({
                       {openMenu === tx.id && (
                         <div
                           role="menu"
+                          className="liquid-glass-strong kk-pop-in"
                           style={{
                             position: "absolute",
                             right: 0,
                             top: 24,
                             zIndex: 20,
-                            borderRadius: 10,
+                            borderRadius: 12,
                             padding: "4px 0",
-                            boxShadow: "var(--shadow-lg)",
                             minWidth: 110,
-                            backgroundColor: "var(--card2)",
-                            border: "1px solid var(--border2)",
+                            border: "1px solid var(--glass-border)",
                           }}
                         >
                           <button
@@ -1763,6 +1713,7 @@ function TxModal({
 
   return (
     <div
+      className="kk-fade-in"
       style={{
         position: "fixed",
         inset: 0,
@@ -1782,14 +1733,13 @@ function TxModal({
         role="dialog"
         aria-modal="true"
         aria-label={editingId ? "Ubah Transaksi" : "Tambah Transaksi"}
+        className="liquid-glass-strong kk-modal-in"
         style={{
           width: "100%",
           maxWidth: 420,
-          borderRadius: 20,
+          borderRadius: 22,
           padding: 26,
-          backgroundColor: "var(--card)",
-          border: "1px solid var(--border)",
-          boxShadow: "var(--shadow-lg)",
+          border: "1px solid var(--glass-border)",
         }}
       >
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 18 }}>

@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { ArrowUp, Bot, HelpCircle, Lightbulb, Sparkles, TrendingUp } from "lucide-react";
+import { ArrowUp, HelpCircle, Lightbulb, Sparkles, TrendingUp } from "lucide-react";
 import { toRupiah } from "../hooks/useMonthlySummary";
 import type { Transaction } from "../hooks/useMonthlySummary";
 
@@ -26,9 +26,9 @@ interface Message {
 // ─── Suggested questions ──────────────────────────────────────────────────────
 
 const SUGGESTIONS: { label: string; icon: "tip" | "trend" | "help" }[] = [
-  { label: "Tips hemat pengeluaran", icon: "tip" },
-  { label: "Prediksi sisa bulan", icon: "trend" },
-  { label: "Berapa sisa anggaran?", icon: "help" },
+  { label: "Tips hemat", icon: "tip" },
+  { label: "Prediksi akhir bulan", icon: "trend" },
+  { label: "Sisa anggaran", icon: "help" },
 ];
 
 // ─── Answer engine ────────────────────────────────────────────────────────────
@@ -163,8 +163,8 @@ export function AiAssistantCard({
 
   const introSummary =
     expense === 0 && income === 0
-      ? "Halo! Belum ada transaksi bulan ini. Catat transaksi pertamamu agar aku bisa memberi insight otomatis."
-      : `Halo! Pengeluaranmu bulan ini di ${toRupiah(expense)}${effectiveCap > 0 ? ` (${budgetPct}% dari batas)` : ""}. ${income > 0 ? `Kamu berhasil menabung ${savingRate}% dari pemasukan!` : ""}${topCat ? ` Terbesar di ${topCat}.` : ""} Ada yang ingin ditanyakan?`;
+      ? "Belum ada transaksi bulan ini. Catat transaksi pertamamu untuk melihat ringkasan dan saran pengeluaran."
+      : `Pengeluaran bulan ini ${toRupiah(expense)}${effectiveCap > 0 ? ` (${budgetPct}% dari batas)` : ""}.${income > 0 ? ` Tabungan ${savingRate}% dari pemasukan.` : ""}${topCat ? ` Terbesar di ${topCat}.` : ""}`;
 
   async function handleSend(text?: string) {
     const q = (text ?? input).trim();
@@ -220,55 +220,25 @@ export function AiAssistantCard({
               <Sparkles style={{ width: 14, height: 14, color: "var(--accent)" }} />
             </div>
             <span style={{ fontSize: 13, fontWeight: 700, color: "var(--text)" }}>
-              Wawasan KeuanganKu (AI)
+              Asisten Keuangan
             </span>
           </div>
-          <span
-            style={{
-              fontSize: 11,
-              fontWeight: 600,
-              backgroundColor: "var(--income-bg)",
-              color: "var(--income)",
-              borderRadius: 99,
-              padding: "3px 9px",
-              display: "inline-flex",
-              alignItems: "center",
-              gap: 4,
-            }}
-          >
-            Online
-            <Sparkles style={{ width: 10, height: 10 }} />
+          <span style={{ fontSize: 11, color: "var(--muted)", fontWeight: 500 }}>
+            Ringkasan Otomatis
           </span>
         </div>
 
-        {/* Welcome bubble (when no chat yet) */}
+        {/* Summary bubble (when no chat yet) */}
         {messages.length === 0 ? (
           <div
             style={{
-              display: "flex",
-              alignItems: "flex-start",
-              gap: 10,
               backgroundColor: "var(--surface)",
               border: "1px solid var(--border)",
-              borderRadius: 14,
+              borderRadius: 12,
               padding: "12px 14px",
             }}
           >
-            <div
-              style={{
-                width: 32,
-                height: 32,
-                borderRadius: 10,
-                backgroundColor: "var(--accent-dim)",
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                flexShrink: 0,
-              }}
-            >
-              <Bot style={{ width: 17, height: 17, color: "var(--accent)" }} />
-            </div>
-            <p style={{ fontSize: 12, color: "var(--text)", lineHeight: 1.55, margin: 0 }}>
+            <p style={{ fontSize: 12, color: "var(--text2)", lineHeight: 1.55, margin: 0 }}>
               {introSummary}
             </p>
           </div>
@@ -306,7 +276,7 @@ export function AiAssistantCard({
                         marginTop: 2,
                       }}
                     >
-                      <Bot style={{ width: 13, height: 13, color: "var(--accent)" }} />
+                      <Sparkles style={{ width: 12, height: 12, color: "var(--accent)" }} />
                     </div>
                     <p
                       style={{
@@ -353,7 +323,7 @@ export function AiAssistantCard({
                     justifyContent: "center",
                   }}
                 >
-                  <Bot style={{ width: 13, height: 13, color: "var(--accent)" }} />
+                  <Sparkles style={{ width: 12, height: 12, color: "var(--accent)" }} />
                 </div>
                 <div style={{ display: "flex", gap: 4 }}>
                   {[0, 1, 2].map((n) => (
