@@ -2,9 +2,7 @@
 
 @custom-variant dark (&:where(.dark, .dark *));
 
-/* ════════════════════════════════════════════════════════════════
-   LIGHT MODE — warm cream
-   ════════════════════════════════════════════════════════════════ */
+/* Light Mode */
 :root {
   --bg:           #FAF6F0;
   --bg2:          #F2EBE1;
@@ -20,7 +18,7 @@
   --accent:       #D96B27;
   --accent2:      #E8813C;
   --accent-btn:   #D96B27;
-  --accent-dim:   rgba(217,107,39,0.10);
+  --accent-dim:   rgba(217, 107, 39, 0.12);
   --income:       #1E7A40;
   --income-bg:    #E6F4EC;
   --expense:      #C0321C;
@@ -28,74 +26,70 @@
   --balance-bg:   #2D1A0E;
   --balance-fg:   #F5EEE4;
   --chart-line:   #D96B27;
-  --chart-area:   rgba(217,107,39,0.12);
+  --chart-area:   rgba(217, 107, 39, 0.16);
   --chart-grid:   #ECE5DC;
-  --chart-tick:   #9A8F86;
-  --shadow-sm:    0 1px 3px rgba(0,0,0,0.06), 0 1px 2px rgba(0,0,0,0.04);
-  --shadow-md:    0 4px 12px rgba(0,0,0,0.08);
-  --shadow-lg:    0 8px 32px rgba(0,0,0,0.12);
+  --chart-tick:   #7A6F66;
+  --shadow-sm:    0 1px 3px rgba(36, 25, 20, 0.06), 0 1px 2px rgba(36, 25, 20, 0.04);
+  --shadow-md:    0 4px 12px rgba(36, 25, 20, 0.08);
+  --shadow-lg:    0 8px 32px rgba(36, 25, 20, 0.12);
 
-  /* Category badges — light */
-  --badge-makanan-bg:    rgba(217,107,39,0.12);  --badge-makanan-fg:    #8B3A0A;
-  --badge-transport-bg:  rgba(37,99,150,0.12);   --badge-transport-fg:  #174A7A;
-  --badge-belanja-bg:    rgba(146,100,10,0.12);  --badge-belanja-fg:    #6B4800;
-  --badge-hiburan-bg:    rgba(108,52,168,0.12);  --badge-hiburan-fg:    #4C1E8A;
-  --badge-kesehatan-bg:  rgba(20,110,55,0.12);   --badge-kesehatan-fg:  #0E5A28;
-  --badge-gaji-bg:       rgba(20,110,55,0.12);   --badge-gaji-fg:       #0E5A28;
-  --badge-bonus-bg:      rgba(180,130,10,0.12);  --badge-bonus-fg:      #7A5500;
-  --badge-investasi-bg:  rgba(37,99,150,0.12);   --badge-investasi-fg:  #174A7A;
-  --badge-allowance-bg:  rgba(146,100,10,0.12);  --badge-allowance-fg:  #6B4800;
-  --badge-business-bg:   rgba(37,99,150,0.12);   --badge-business-fg:   #174A7A;
-  --badge-gift-bg:       rgba(217,107,39,0.12);  --badge-gift-fg:       #8B3A0A;
-  --badge-lainnya-bg:    rgba(90,75,60,0.12);    --badge-lainnya-fg:    #4A3828;
+  --badge-makanan-bg:    rgba(217, 107, 39, 0.12);  --badge-makanan-fg:    #8B3A0A;
+  --badge-transport-bg:  rgba(37, 99, 150, 0.12);   --badge-transport-fg:  #174A7A;
+  --badge-belanja-bg:    rgba(146, 100, 10, 0.12);  --badge-belanja-fg:    #6B4800;
+  --badge-hiburan-bg:    rgba(108, 52, 168, 0.12);  --badge-hiburan-fg:    #4C1E8A;
+  --badge-kesehatan-bg:  rgba(20, 110, 55, 0.12);   --badge-kesehatan-fg:  #0E5A28;
+  --badge-gaji-bg:       rgba(20, 110, 55, 0.12);   --badge-gaji-fg:       #0E5A28;
+  --badge-bonus-bg:      rgba(180, 130, 10, 0.12);  --badge-bonus-fg:      #7A5500;
+  --badge-investasi-bg:  rgba(37, 99, 150, 0.12);   --badge-investasi-fg:  #174A7A;
+  --badge-allowance-bg:  rgba(146, 100, 10, 0.12);  --badge-allowance-fg:  #6B4800;
+  --badge-business-bg:   rgba(37, 99, 150, 0.12);   --badge-business-fg:   #174A7A;
+  --badge-gift-bg:       rgba(217, 107, 39, 0.12);  --badge-gift-fg:       #8B3A0A;
+  --badge-lainnya-bg:    rgba(90, 75, 60, 0.12);    --badge-lainnya-fg:    #4A3828;
 }
 
-/* ════════════════════════════════════════════════════════════════
-   DARK MODE — warm charcoal
-   ════════════════════════════════════════════════════════════════ */
+/* Dark Mode */
 .dark {
   --bg:           #120E0B;
   --bg2:          #16110E;
   --card:         #1E1814;
-  --card2:        #231E19;
-  --surface:      #2A2118;
-  --surface2:     #32271C;
+  --card2:        #251E19;
+  --surface:      #261F1A;
+  --surface2:     #302620;
   --border:       #322822;
-  --border2:      #3E3028;
+  --border2:      #42352D;
   --text:         #F5F0EB;
   --text2:        #C4B5A8;
   --muted:        #9C9188;
-  --accent:       #E0702A;
-  --accent2:      #F08040;
+  --accent:       #D96B27;
+  --accent2:      #E8813C;
   --accent-btn:   #D96B27;
-  --accent-dim:   rgba(224,112,42,0.15);
+  --accent-dim:   rgba(217, 107, 39, 0.16);
   --income:       #5CB872;
-  --income-bg:    rgba(92,184,114,0.14);
+  --income-bg:    rgba(92, 184, 114, 0.14);
   --expense:      #E06858;
-  --expense-bg:   rgba(224,104,88,0.14);
+  --expense-bg:   rgba(224, 104, 88, 0.14);
   --balance-bg:   #2A1A0C;
   --balance-fg:   #F5EEE4;
-  --chart-line:   #E0702A;
-  --chart-area:   rgba(224,112,42,0.14);
+  --chart-line:   #D96B27;
+  --chart-area:   rgba(217, 107, 39, 0.18);
   --chart-grid:   #2A2118;
   --chart-tick:   #9C9188;
-  --shadow-sm:    0 1px 3px rgba(0,0,0,0.4);
-  --shadow-md:    0 4px 12px rgba(0,0,0,0.5);
-  --shadow-lg:    0 8px 32px rgba(0,0,0,0.6);
+  --shadow-sm:    0 1px 3px rgba(0, 0, 0, 0.4);
+  --shadow-md:    0 4px 12px rgba(0, 0, 0, 0.5);
+  --shadow-lg:    0 8px 32px rgba(0, 0, 0, 0.6);
 
-  /* Category badges — dark */
-  --badge-makanan-bg:    rgba(224,112,42,0.18);  --badge-makanan-fg:    #F5A060;
-  --badge-transport-bg:  rgba(80,140,200,0.18);  --badge-transport-fg:  #70B0E0;
-  --badge-belanja-bg:    rgba(200,160,40,0.18);  --badge-belanja-fg:    #F0C040;
-  --badge-hiburan-bg:    rgba(160,100,220,0.18); --badge-hiburan-fg:    #D090F0;
-  --badge-kesehatan-bg:  rgba(60,180,100,0.18);  --badge-kesehatan-fg:  #70D090;
-  --badge-gaji-bg:       rgba(60,180,100,0.18);  --badge-gaji-fg:       #70D090;
-  --badge-bonus-bg:      rgba(220,170,40,0.18);  --badge-bonus-fg:      #F0D060;
-  --badge-investasi-bg:  rgba(80,140,200,0.18);  --badge-investasi-fg:  #70B0E0;
-  --badge-allowance-bg:  rgba(200,160,40,0.18);  --badge-allowance-fg:  #F0C040;
-  --badge-business-bg:   rgba(80,140,200,0.18);  --badge-business-fg:   #70B0E0;
-  --badge-gift-bg:       rgba(224,112,42,0.18);  --badge-gift-fg:       #F5A060;
-  --badge-lainnya-bg:    rgba(160,140,120,0.18); --badge-lainnya-fg:    #C0B0A0;
+  --badge-makanan-bg:    rgba(217, 107, 39, 0.18);  --badge-makanan-fg:    #F5A060;
+  --badge-transport-bg:  rgba(80, 140, 200, 0.18);  --badge-transport-fg:  #70B0E0;
+  --badge-belanja-bg:    rgba(200, 160, 40, 0.18);  --badge-belanja-fg:    #F0C040;
+  --badge-hiburan-bg:    rgba(160, 100, 220, 0.18); --badge-hiburan-fg:    #D090F0;
+  --badge-kesehatan-bg:  rgba(60, 180, 100, 0.18);  --badge-kesehatan-fg:  #70D090;
+  --badge-gaji-bg:       rgba(60, 180, 100, 0.18);  --badge-gaji-fg:       #70D090;
+  --badge-bonus-bg:      rgba(220, 170, 40, 0.18);  --badge-bonus-fg:      #F0D060;
+  --badge-investasi-bg:  rgba(80, 140, 200, 0.18);  --badge-investasi-fg:  #70B0E0;
+  --badge-allowance-bg:  rgba(200, 160, 40, 0.18);  --badge-allowance-fg:  #F0C040;
+  --badge-business-bg:   rgba(80, 140, 200, 0.18);  --badge-business-fg:   #70B0E0;
+  --badge-gift-bg:       rgba(217, 107, 39, 0.18);  --badge-gift-fg:       #F5A060;
+  --badge-lainnya-bg:    rgba(160, 140, 120, 0.18); --badge-lainnya-fg:    #C0B0A0;
 }
 
 @theme inline {
@@ -107,26 +101,23 @@ html, body {
   color: var(--text);
   font-family: var(--font-sans), system-ui, sans-serif;
   -webkit-font-smoothing: antialiased;
+  transition: background-color 0.2s ease, color 0.2s ease;
 }
 
 *, *::before, *::after {
   box-sizing: border-box;
-  transition-property: background-color, color, border-color, fill, stroke;
-  transition-duration: 0.18s;
-  transition-timing-function: ease;
 }
 
-/* Scrollbar */
-::-webkit-scrollbar { width: 4px; height: 4px; }
+::-webkit-scrollbar { width: 5px; height: 5px; }
 ::-webkit-scrollbar-track { background: transparent; }
 ::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 99px; }
 
 body { overflow-x: hidden; }
 
-/* Input & select theme reset */
-input, select, textarea {
-  color-scheme: light;
-}
-.dark input, .dark select, .dark textarea {
-  color-scheme: dark;
+input, select, textarea { color-scheme: light; }
+.dark input, .dark select, .dark textarea { color-scheme: dark; }
+
+select option {
+  background-color: var(--card);
+  color: var(--text);
 }

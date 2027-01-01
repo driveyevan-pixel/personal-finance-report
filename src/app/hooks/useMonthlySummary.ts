@@ -77,23 +77,6 @@ export function useMonthlySummary(transactions: Transaction[], period: string) {
     [prevMonthTxs],
   );
 
-  const daily = useMemo(() => {
-    if (!period) return [];
-    const [y, m] = period.split("-").map(Number);
-    const days = new Date(y, m, 0).getDate();
-    return Array.from({ length: days }, (_, i) => {
-      const day = i + 1;
-      const dayTxs = monthTxs.filter((t) => Number(t.date.slice(8, 10)) === day);
-      const inc = dayTxs
-        .filter((t) => t.type === "income")
-        .reduce((a, b) => a + b.amount, 0);
-      const exp = dayTxs
-        .filter((t) => t.type === "expense")
-        .reduce((a, b) => a + b.amount, 0);
-      return { day, income: inc, expense: exp };
-    });
-  }, [monthTxs, period]);
-
   const byCategory = useMemo(() => {
     const map = new Map<string, number>();
     for (const t of monthTxs) {
@@ -125,7 +108,6 @@ export function useMonthlySummary(transactions: Transaction[], period: string) {
     balance,
     prevExpense,
     prevIncome,
-    daily,
     byCategory,
     totalExpense,
     recent,

@@ -32,86 +32,98 @@ const SUGGESTIONS = [
 
 // ─── Answer engine ────────────────────────────────────────────────────────────
 
-// Saran spesifik per kategori
 const CAT_TIPS: Record<string, (pct: number) => string> = {
-  Hiburan:   (p) => p > 30
-    ? `Budget hiburan kamu ${p}% dari total — cukup besar. Coba batasi jadi 15-20% dan alihkan sisanya ke tabungan darurat.`
-    : `Hiburan di ${p}%, masih oke. Tetap set batas mingguan biar nggak merembet.`,
-  Makanan:   (p) => p > 35
-    ? `Makanan makan ${p}% pengeluaran — coba meal prep 3x seminggu dan bawa bekal, bisa hemat 30-40%.`
-    : `Pengeluaran makan ${p}%, cukup terkontrol. Kalau mau lebih hemat, kurangi makan di luar 1-2x seminggu.`,
-  Transport: (p) => p > 25
-    ? `Transport ${p}% dari pengeluaran — pertimbangkan carpool, transportasi umum, atau WFH kalau bisa.`
-    : `Transport ${p}%, wajar. Kalau ingin ditekan, coba gabung perjalanan biar lebih efisien.`,
-  Belanja:   (p) => p > 30
-    ? `Belanja sampai ${p}%! Coba hapus app e-commerce dari homescreen seminggu — efektif banget buat tahan impuls.`
-    : `Belanja ${p}%, aman. Tetap pakai aturan 24 jam sebelum checkout buat barang non-esensial.`,
-  Kesehatan: (_) => `Pengeluaran kesehatan wajar. Manfaatkan BPJS untuk konsultasi dan beli obat generik untuk menekan biaya.`,
-  Tagihan:   (p) => p > 30
-    ? `Tagihan ${p}% — audit langganan yang jarang dipakai (streaming, aplikasi, gym). Bisa hemat lumayan.`
-    : `Tagihan ${p}%, terkendali. Cek berkala apakah ada langganan yang bisa dicoret.`,
+  Hiburan: (p) => p > 25
+    ? `Hiburan sudah ${p}% dari pengeluaranmu — coba batasi langganan streaming atau hangout jadi 15% dan sisihkan sisanya ke tabungan.`
+    : `Hiburan masih di angka ${p}%, cukup aman. Tetap pasang batas mingguan supaya nggak kebablasan.`,
+  Makanan: (p) => p > 30
+    ? `Makanan makan porsi ${p}% pengeluaran — coba meal prep 3x seminggu dan kurangi pesan antar biar hemat 30–40%.`
+    : `Porsi makan ${p}% masih oke. Kalau mau lebih irit, kurangi jajan kopi atau makan di luar 1–2x seminggu.`,
+  Transport: (p) => p > 20
+    ? `Transport mencapai ${p}% — pertimbangkan pakai transportasi umum atau gabung rute perjalanan biar ongkos lebih hemat.`
+    : `Transport masih wajar di ${p}%. Manfaatkan promo langganan atau rute tercepat untuk jaga efisiensi.`,
+  Belanja: (p) => p > 25
+    ? `Belanja tembus ${p}%! Pakai aturan tunggu 24 jam sebelum checkout barang non-esensial agar belanja impulsif berkurang.`
+    : `Belanja di ${p}% masih terkendali. Tetap bedakan mana kebutuhan pokok dan keinginan ya.`,
+  Tagihan: (p) => p > 25
+    ? `Tagihan sebesar ${p}% — coba audit langganan bulanan yang jarang dipakai dan matikan auto-debit yang tidak perlu.`
+    : `Tagihan di ${p}% masih terkendali. Cek berkala supaya tidak ada biaya tersembunyi.`,
+  Kesehatan: () =>
+    "Pengeluaran kesehatan termasuk prioritas. Manfaatkan BPJS atau asuransi kantor untuk kontrol rutin agar lebih hemat.",
 };
 
 function getCatTip(cat: string, pct: number): string {
   const fn = CAT_TIPS[cat];
-  return fn ? fn(pct) : `Coba buat batas anggaran harian/mingguan khusus untuk ${cat} dan review tiap minggu.`;
+  return fn
+    ? fn(pct)
+    : `Coba pasang batas harian atau mingguan khusus kategori ${cat} dan evaluasi tiap akhir pekan.`;
 }
 
 function localAnswer(q: string, ctx: FinancialContext): string {
   const lower = q.toLowerCase();
   const { income, expense, balance, byCategory, transactions, period } = ctx;
+  const hasMonthData = income > 0 || expense > 0;
 
-  if (transactions.length === 0) {
-    return "Belum ada transaksi tercatat. Tambah dulu lewat tombol '+' biar aku bisa kasih saran yang tepat! 😊";
+  if (transactions.length === 0 || !hasMonthData) {
+    return `Belum ada transaksi tercatat untuk periode ${period || "ini"}. Tambah transaksi dulu lewat tombol '+' supaya aku bisa bantu analisis!`;
   }
 
   const top1 = byCategory[0];
   const savingRate = income > 0 ? Math.round((balance / income) * 100) : 0;
-  const spendRate  = income > 0 ? Math.round((expense / income) * 100) : 0;
-  const top1Pct    = top1 && expense > 0 ? Math.round((top1[1] / expense) * 100) : 0;
+  const spendRate = income > 0 ? Math.round((expense / income) * 100) : 0;
+  const top1Pct = top1 && expense > 0 ? Math.round((top1[1] / expense) * 100) : 0;
 
-  // ── Intent: hemat / tips / boros / saran / atur ──
+  // Intent 1: hemat / tips / boros / saran / atur
   if (/hemat|tips|boros|saran|atur/.test(lower)) {
-    if (!top1) return "Tambah beberapa transaksi dulu ya, biar saranku lebih relevan! 😊";
-    const tip = getCatTip(top1[0], top1Pct);
-    const extra = byCategory[1]
-      ? ` Urutan kedua: ${byCategory[1][0]} (${Math.round((byCategory[1][1] / expense) * 100)}%).`
-      : "";
-    return `Fokus ke ${top1[0]} dulu — itu ${top1Pct}% dari total pengeluaranmu.${extra} ${tip}`;
+    if (!top1) {
+      return "Belum ada pengeluaran tercatat bulan ini, jadi belum ada kategori yang perlu dipangkas. Pertahankan pola pemasukanmu!";
+    }
+    return `Pengeluaran terbesarmu ada di ${top1[0]} (${top1Pct}%, ${toRupiah(top1[1])}). ${getCatTip(top1[0], top1Pct)}`;
   }
 
-  // ── Intent: rekap / total / ringkasan / berapa / pengeluaran ──
-  if (/rekap|total|ringkasan|berapa|pengeluaran/.test(lower)) {
-    const top3 = byCategory.slice(0, 3)
-      .map(([cat, val], i) => `${i + 1}. ${cat} ${toRupiah(val)}`)
-      .join(" · ");
-    return `Bulan ini: pemasukan ${toRupiah(income)}, pengeluaran ${toRupiah(expense)}, sisa ${toRupiah(balance)}.${top3 ? ` Top pengeluaran: ${top3}.` : ""}`;
+  // Intent 2: rekap / total / ringkasan / pengeluaran / berapa
+  if (/rekap|total|ringkasan|pengeluaran|berapa/.test(lower)) {
+    const top3 = byCategory
+      .slice(0, 3)
+      .map(([cat, val], i) => `${i + 1}. ${cat} (${toRupiah(val)})`)
+      .join(", ");
+    return `Rekap bulan ini: pemasukan ${toRupiah(income)}, pengeluaran ${toRupiah(expense)}, dan sisa saldo ${toRupiah(balance)}.${top3 ? ` Top pengeluaran: ${top3}.` : ""}`;
   }
 
-  // ── Intent: analisis / kondisi / sehat / evaluasi ──
+  // Intent 3: analisis / kondisi / sehat / evaluasi
   if (/analisis|kondisi|sehat|evaluasi/.test(lower)) {
-    if (income === 0) return "Belum ada pemasukan tercatat bulan ini — input dulu ya supaya aku bisa analisis kondisi keuanganmu.";
+    if (income === 0) {
+      return `Pengeluaranmu sudah ${toRupiah(expense)}, tapi pemasukan bulan ini masih Rp 0. Catat pemasukanmu dulu agar rasio keuangannya bisa dihitung.`;
+    }
     let status: string;
-    if (spendRate > 100) status = `⚠️ Pengeluaran melebihi pemasukan ${spendRate - 100}%! Ini perlu segera diperbaiki.`;
-    else if (spendRate > 80) status = `🟡 Pengeluaran ${spendRate}% dari pemasukan — waspada, ruang menabungnya tipis banget.`;
-    else if (spendRate > 50) status = `🟢 Pengeluaran ${spendRate}% dari pemasukan — cukup stabil, tapi masih bisa dioptimalkan.`;
-    else                     status = `✅ Pengeluaran hanya ${spendRate}% dari pemasukan — kondisi keuangan sangat sehat!`;
-    return `${status} Kamu berhasil menyimpan ${savingRate}% (${toRupiah(balance)}) bulan ini.`;
+    if (spendRate > 100) {
+      status = `Pengeluaranmu tembus ${spendRate}% dari pemasukan (defisit).`;
+    } else if (spendRate > 80) {
+      status = `Pengeluaran sudah ${spendRate}% dari pemasukan — cukup ketat, ruang nabungnya tipis.`;
+    } else if (spendRate > 50) {
+      status = `Pengeluaran ${spendRate}% dari pemasukan — kondisimu cukup stabil.`;
+    } else {
+      status = `Pengeluaran cuma ${spendRate}% dari pemasukan — keuanganmu sangat sehat!`;
+    }
+    return `${status} Kamu berhasil menyisihkan ${savingRate}% (${toRupiah(balance)}) bulan ini.`;
   }
 
-  // ── Intent: sisa / saldo / uangku ──
+  // Intent 4: sisa / saldo / uangku
   if (/sisa|saldo|uangku/.test(lower)) {
-    if (balance < 0) return `Saldo bulan ini minus ${toRupiah(Math.abs(balance))} 😬 Pengeluaran terbesar di ${top1 ? top1[0] : "beberapa kategori"} — coba dipangkas dari situ.`;
-    const msg = savingRate >= 20
-      ? `Keren! Kamu menyimpan ${savingRate}% dari pemasukan. Pertimbangkan pindahkan sebagian ke rekening tabungan terpisah.`
-      : savingRate > 0
-      ? `Tersimpan ${savingRate}% dari pemasukan. Target idealnya 20% — coba kurangi sedikit dari ${top1 ? top1[0] : "pengeluaran terbesar"}.`
-      : `Saldo hampir nol bulan ini. Cek kembali pengeluaran di ${top1 ? top1[0] : "semua kategori"} ya.`;
-    return `Saldo saat ini ${toRupiah(balance)}. ${msg}`;
+    if (balance < 0) {
+      return `Saldo bulan ini minus ${toRupiah(Math.abs(balance))}. Coba tekan pengeluaran di ${top1 ? top1[0] : "kategori terbesar"} agar arus kas kembali positif.`;
+    }
+    if (income === 0) {
+      return `Saldo saat ini ${toRupiah(balance)} (belum ada pemasukan tercatat bulan ini).`;
+    }
+    const note = savingRate >= 20
+      ? `Mantap, sudah melampaui target ideal tabungan 20%!`
+      : `Target idealnya 20% — coba sisihkan sedikit lagi dari ${top1 ? top1[0] : "pengeluaran harian"}.`;
+    return `Sisa saldo saat ini ${toRupiah(balance)} (${savingRate}% dari pemasukan tersimpan). ${note}`;
   }
 
-  // ── Fallback ──
-  return `Coba tanyakan: "cara hemat pengeluaran", "analisis kondisi keuanganku", "rekap bulan ini", atau "berapa saldo aku?". Aku siap bantu! 😊`;
+  // Fallback
+  return `Aku belum menangkap maksudnya nih. Coba tanya "cara hemat pengeluaran bulan ini", "analisis kondisi keuanganku", "rekap bulan ini", atau "berapa sisa saldo?".`;
 }
 
 // ─── Component ────────────────────────────────────────────────────────────────
@@ -138,21 +150,7 @@ export function AiAssistantCard({
     setMessages((prev) => [...prev, { id: crypto.randomUUID(), role: "user", text: q }]);
     setLoading(true);
 
-    // ── OpenAI integration hook ──────────────────────────────────────────────
-    // To use a real LLM, create a Next.js API route at /api/chat and call it
-    // from here. NEVER use NEXT_PUBLIC_OPENAI_KEY — that exposes the key in
-    // the browser bundle. Use a server-side env var (OPENAI_KEY) in the route:
-    //
-    // const res = await fetch("/api/chat", {
-    //   method: "POST",
-    //   headers: { "Content-Type": "application/json" },
-    //   body: JSON.stringify({ messages: [...messages, { role: "user", content: q }], period, income, expense, balance }),
-    // });
-    // const data = await res.json();
-    // const answer = data.answer ?? "Maaf, tidak ada respons.";
-    // ────────────────────────────────────────────────────────────────────────
-
-    await new Promise((r) => setTimeout(r, 500));
+    await new Promise((r) => setTimeout(r, 300));
     const answer = localAnswer(q, { income, expense, balance, byCategory, transactions, period });
 
     setMessages((prev) => [...prev, { id: crypto.randomUUID(), role: "assistant", text: answer }]);
@@ -161,7 +159,10 @@ export function AiAssistantCard({
   }
 
   function handleKeyDown(e: React.KeyboardEvent<HTMLInputElement>) {
-    if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); handleSend(); }
+    if (e.key === "Enter" && !e.shiftKey) {
+      e.preventDefault();
+      void handleSend();
+    }
   }
 
   const hasMessages = messages.length > 0;
@@ -169,88 +170,97 @@ export function AiAssistantCard({
   return (
     <section
       style={{
-        borderRadius: 20,
+        borderRadius: 16,
         overflow: "hidden",
         display: "flex",
         flexDirection: "column",
         position: "relative",
-        minHeight: 240,
-        // Dark chocolate card — same in both themes
-        backgroundColor: "#1E1208",
-        border: "1px solid rgba(180,120,60,0.2)",
+        minHeight: 280,
+        backgroundColor: "var(--card)",
+        border: "1px solid var(--border)",
+        boxShadow: "var(--shadow-sm)",
       }}
     >
-      {/* No ambient glow — removed decorative radial spotlight */}
-
       <div
         style={{
-          position: "relative",
-          zIndex: 1,
           display: "flex",
           flexDirection: "column",
           flex: 1,
-          padding: 20,
-          gap: 16,
+          padding: "18px 20px",
+          gap: 14,
         }}
       >
-        {/* Status badge */}
+        {/* Header */}
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
           <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-            <Sparkles style={{ width: 15, height: 15, color: "rgba(220,170,100,0.9)" }} />
-            <span style={{ fontSize: 13, fontWeight: 600, color: "rgba(220,170,100,0.9)" }}>
-              Wawasan KeuanganKu
+            <div
+              style={{
+                width: 28,
+                height: 28,
+                borderRadius: 8,
+                backgroundColor: "var(--accent-dim)",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                flexShrink: 0,
+              }}
+            >
+              <Sparkles style={{ width: 14, height: 14, color: "var(--accent)" }} />
+            </div>
+            <span style={{ fontSize: 13, fontWeight: 700, color: "var(--text)" }}>
+              Wawasan KeuanganKu (AI)
             </span>
           </div>
           <span
             style={{
               fontSize: 11,
               fontWeight: 600,
-              backgroundColor: "rgba(80,160,80,0.25)",
-              color: "rgba(160,230,160,0.95)",   /* was 0.9 — boost to pass 4.5:1 on dark brown */
+              backgroundColor: "var(--income-bg)",
+              color: "var(--income)",
               borderRadius: 99,
-              padding: "2px 8px",
-              border: "1px solid rgba(100,180,100,0.2)",
+              padding: "3px 9px",
             }}
           >
             ● Online
           </span>
         </div>
 
-        {/* Hero text — only when no messages */}
+        {/* Hero / empty state */}
         {!hasMessages && (
           <div style={{ flex: 1 }}>
-            <p style={{ fontSize: 13, color: "rgba(210,160,100,0.75)", marginBottom: 6 }}>
-              Hai, KeuanganKu 👋
+            <p style={{ fontSize: 12, color: "var(--accent)", fontWeight: 600, marginBottom: 4 }}>
+              Hai, KeuanganKu
             </p>
             <h2
               style={{
-                fontSize: 20,
+                fontSize: 18,
                 fontWeight: 700,
-                color: "rgba(248,238,220,0.96)",
+                color: "var(--text)",
                 lineHeight: 1.3,
-                marginBottom: 8,
+                margin: "0 0 6px",
               }}
             >
               Ada yang ingin kamu ketahui?
             </h2>
-            <p style={{ fontSize: 12, color: "rgba(210,190,165,0.82)", lineHeight: 1.6 }}>
+            <p style={{ fontSize: 12, color: "var(--muted)", lineHeight: 1.5, margin: 0 }}>
               Tanyakan sesuatu tentang kondisi keuangan dan kebiasaan pengeluaranmu.
             </p>
 
-            {/* Suggestions */}
+            {/* Quick prompt pills */}
             <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginTop: 14 }}>
               {SUGGESTIONS.map((s) => (
                 <button
                   key={s}
                   type="button"
-                  onClick={() => handleSend(s)}
+                  onClick={() => void handleSend(s)}
                   style={{
                     fontSize: 11,
-                    color: "rgba(220,185,140,0.8)",
-                    backgroundColor: "rgba(255,255,255,0.06)",
-                    border: "1px solid rgba(180,130,70,0.2)",
+                    fontWeight: 500,
+                    color: "var(--text2)",
+                    backgroundColor: "var(--surface)",
+                    border: "1px solid var(--border)",
                     borderRadius: 99,
-                    padding: "4px 10px",
+                    padding: "5px 11px",
                     cursor: "pointer",
                   }}
                 >
@@ -270,7 +280,7 @@ export function AiAssistantCard({
               display: "flex",
               flexDirection: "column",
               gap: 10,
-              maxHeight: 160,
+              maxHeight: 180,
               paddingRight: 2,
             }}
           >
@@ -283,23 +293,34 @@ export function AiAssistantCard({
                 }}
               >
                 {msg.role === "assistant" && (
-                  <div style={{ display: "flex", alignItems: "flex-start", gap: 8, maxWidth: "90%" }}>
+                  <div style={{ display: "flex", alignItems: "flex-start", gap: 8, maxWidth: "92%" }}>
                     <div
                       style={{
                         flexShrink: 0,
-                        width: 20,
-                        height: 20,
+                        width: 22,
+                        height: 22,
                         borderRadius: 99,
-                        backgroundColor: "rgba(180,110,50,0.4)",
+                        backgroundColor: "var(--accent-dim)",
                         display: "flex",
                         alignItems: "center",
                         justifyContent: "center",
                         marginTop: 2,
                       }}
                     >
-                      <Sparkles style={{ width: 11, height: 11, color: "rgba(220,170,110,0.9)" }} />
+                      <Sparkles style={{ width: 11, height: 11, color: "var(--accent)" }} />
                     </div>
-                    <p style={{ fontSize: 12, color: "rgba(230,215,195,0.9)", lineHeight: 1.6, margin: 0 }}>
+                    <p
+                      style={{
+                        fontSize: 12,
+                        color: "var(--text)",
+                        backgroundColor: "var(--surface)",
+                        border: "1px solid var(--border)",
+                        borderRadius: 12,
+                        padding: "8px 12px",
+                        lineHeight: 1.55,
+                        margin: 0,
+                      }}
+                    >
                       {msg.text}
                     </p>
                   </div>
@@ -308,12 +329,12 @@ export function AiAssistantCard({
                   <span
                     style={{
                       fontSize: 12,
-                      color: "rgba(240,225,205,0.9)",
-                      backgroundColor: "rgba(180,110,50,0.3)",
-                      border: "1px solid rgba(180,120,60,0.2)",
+                      color: "#fff",
+                      backgroundColor: "var(--accent)",
                       borderRadius: 12,
-                      padding: "5px 12px",
+                      padding: "7px 12px",
                       lineHeight: 1.5,
+                      maxWidth: "85%",
                     }}
                   >
                     {msg.text}
@@ -325,16 +346,16 @@ export function AiAssistantCard({
               <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
                 <div
                   style={{
-                    width: 20,
-                    height: 20,
+                    width: 22,
+                    height: 22,
                     borderRadius: 99,
-                    backgroundColor: "rgba(180,110,50,0.4)",
+                    backgroundColor: "var(--accent-dim)",
                     display: "flex",
                     alignItems: "center",
                     justifyContent: "center",
                   }}
                 >
-                  <Sparkles style={{ width: 11, height: 11, color: "rgba(220,170,110,0.9)" }} />
+                  <Sparkles style={{ width: 11, height: 11, color: "var(--accent)" }} />
                 </div>
                 <div style={{ display: "flex", gap: 4 }}>
                   {[0, 1, 2].map((n) => (
@@ -345,7 +366,7 @@ export function AiAssistantCard({
                         width: 6,
                         height: 6,
                         borderRadius: 99,
-                        backgroundColor: "rgba(200,160,100,0.6)",
+                        backgroundColor: "var(--accent)",
                         animation: `kk-pulse 1.2s ease-in-out ${n * 0.2}s infinite`,
                       }}
                     />
@@ -363,10 +384,10 @@ export function AiAssistantCard({
             display: "flex",
             alignItems: "center",
             gap: 8,
-            backgroundColor: "rgba(255,255,255,0.07)",
-            border: "1px solid rgba(180,130,70,0.22)",
+            backgroundColor: "var(--surface)",
+            border: "1px solid var(--border)",
             borderRadius: 99,
-            padding: "7px 7px 7px 14px",
+            padding: "6px 6px 6px 14px",
           }}
         >
           <input
@@ -383,29 +404,29 @@ export function AiAssistantCard({
               border: "none",
               outline: "none",
               fontSize: 12,
-              color: "rgba(240,225,205,0.9)",
+              color: "var(--text)",
               opacity: loading ? 0.5 : 1,
             }}
             aria-label="Pertanyaan keuangan"
           />
           <button
             type="button"
-            onClick={() => handleSend()}
+            onClick={() => void handleSend()}
             disabled={!input.trim() || loading}
-            aria-label="Kirim"
+            aria-label="Kirim pertanyaan"
             style={{
               flexShrink: 0,
               width: 30,
               height: 30,
               borderRadius: 99,
-              backgroundColor: "rgba(190,120,55,0.85)",
+              backgroundColor: "var(--accent)",
               border: "none",
               cursor: !input.trim() || loading ? "default" : "pointer",
-              opacity: !input.trim() || loading ? 0.3 : 1,
+              opacity: !input.trim() || loading ? 0.35 : 1,
               display: "flex",
               alignItems: "center",
               justifyContent: "center",
-              color: "rgba(245,235,215,0.95)",
+              color: "#fff",
             }}
           >
             <ArrowUp style={{ width: 14, height: 14 }} />

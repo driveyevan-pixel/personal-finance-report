@@ -1,68 +1,115 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useMemo, useState, useSyncExternalStore } from "react";
+import {
+  AlertTriangle,
+  Archive,
+  ArrowDownRight,
+  ArrowRight,
+  ArrowUpRight,
+  BarChart3,
+  Briefcase,
+  Calendar,
+  Car,
+  ChevronLeft,
+  CircleDot,
+  Film,
+  Gift,
+  Heart,
+  HeartPulse,
+  Home,
+  Moon,
+  Pencil,
+  PenLine,
+  Plus,
+  RotateCcw,
+  ShoppingBag,
+  Sparkles,
+  Star,
+  Sun,
+  Tag,
+  Trash2,
+  TrendingUp,
+  Utensils,
+  Wallet,
+  X,
+} from "lucide-react";
+import {
+  Bar,
+  BarChart,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+} from "recharts";
 import { AiAssistantCard } from "./AiAssistantCard";
 import { useTheme } from "./ThemeProvider";
-import { DailyExpenseChart, ExpensesCategoryCard, CategoryBadge, type MonthOption, monthsList } from "./shared";
-import { fmtDate, toRupiah, useMonthlySummary, monthKey, type Transaction, type TxType } from "../hooks/useMonthlySummary";
-import { useTransactions } from "../hooks/useTransactions";
-import type { TransactionInput } from "../hooks/useTransactions";
+import {
+  ArchiveModal,
+  CAT_COLORS,
+  CATEGORIES,
+  ExpensesCategoryCard,
+  fmtMonth,
+  localToday,
+  type MonthOption,
+  monthsList,
+  toShort,
+} from "./shared";
+import {
+  fmtDate,
+  monthKey,
+  toRupiah,
+  useMonthlySummary,
+  type Transaction,
+  type TxType,
+} from "../hooks/useMonthlySummary";
+import { useDailyExpenseChart } from "../hooks/useDailyExpenseChart";
+import type { TransactionInput, UseTransactionsResult } from "../hooks/useTransactions";
 
-// ─── Constants ────────────────────────────────────────────────────────────────
+const noopSubscribe = () => () => {};
+const BUDGET_STORAGE_KEY = "keuanganku_monthly_budget";
 
-const CATEGORIES: Record<TxType, string[]> = {
-  income:  ["Gaji", "Bonus", "Investasi", "Allowance", "Business", "Gift", "Lainnya"],
-  expense: ["Makanan", "Transport", "Belanja", "Hiburan", "Kesehatan", "Lainnya"],
-};
-
-// ─── Palette ─────────────────────────────────────────────────────────────────
-
-function getM(theme: "light" | "dark") {
-  const d = theme === "dark";
-  return {
-    bg:        d ? "#120E0B" : "#FAF6F0",
-    bg2:       d ? "#16110E" : "#F2EBE1",
-    card:      d ? "#1E1814" : "#FFFFFF",
-    surface:   d ? "#2A2118" : "#F5EFE7",
-    accent:    d ? "#E0702A" : "#D96B27",
-    accentDim: d ? "rgba(224,112,42,0.15)" : "rgba(217,107,39,0.10)",
-    accentShadow: "rgba(217,107,39,0.4)",
-    balanceBg: d ? "#2A1A0C" : "#2D1A0E",
-    balanceFg: "#F5EEE4",
-    income:    d ? "#5CB872" : "#1E7A40",
-    incomeBg:  d ? "rgba(92,184,114,0.14)" : "#E6F4EC",
-    expense:   d ? "#E06858" : "#C0321C",
-    expenseBg: d ? "rgba(224,104,88,0.14)" : "#FDECEA",
-    text:      d ? "#F5F0EB" : "#241914",
-    text2:     d ? "#C4B5A8" : "#5C4F45",
-    muted:     d ? "#9C9188" : "#7A6F66",
-    border:    d ? "#322822" : "#ECE5DC",
-    navBg:     d ? "#1E1814" : "#FFFFFF",
-    navBorder: d ? "#322822" : "#ECE5DC",
-    shadow:    d ? "0 1px 6px rgba(0,0,0,0.5)" : "0 1px 8px rgba(0,0,0,0.07)",
-    navShadow: d ? "0 -4px 24px rgba(0,0,0,0.6)" : "0 -4px 20px rgba(0,0,0,0.08)",
-    iconBg:    d ? "#2A2118" : "#F0EBE4",
-  };
+function getMobileTodayLabel(): string {
+  return new Date().toLocaleDateString("id-ID", {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+  });
 }
 
-// ─── CatIcon ──────────────────────────────────────────────────────────────────
+function readStoredBudget(): number {
+  if (typeof window === "undefined") return 0;
+  try {
+    const raw = localStorage.getItem(BUDGET_STORAGE_KEY);
+    const parsed = Number(raw);
+    return Number.isFinite(parsed) && parsed > 0 ? parsed : 0;
+  } catch {
+    return 0;
+  }
+}
 
-function CatIcon({ name, color }: { name: string; color: string }) {
-  const s = { width: 20, height: 20 };
-  const p = { fill: "none", stroke: color, strokeWidth: 1.8, strokeLinecap: "round" as const, strokeLinejoin: "round" as const };
+function getDaysRemainingInMonth(todayIso: string): number {
+  if (!todayIso) return 0;
+  const [y, m, d] = todayIso.split("-").map(Number);
+  const lastDay = new Date(y, m, 0).getDate();
+  return Math.max(0, lastDay - d);
+}
+
+function CatIcon({ name, size = 20, color }: { name: string; size?: number; color?: string }) {
+  const style = { width: size, height: size, color: color ?? CAT_COLORS[name] ?? "var(--accent)" };
   switch (name) {
-    case "Makanan":   return <svg {...s} viewBox="0 0 24 24"><path {...p} d="M18 8h1a4 4 0 0 1 0 8h-1"/><path {...p} d="M2 8h16v9a4 4 0 0 1-4 4H6a4 4 0 0 1-4-4V8z"/><line {...p} x1="6" y1="1" x2="6" y2="4"/><line {...p} x1="10" y1="1" x2="10" y2="4"/><line {...p} x1="14" y1="1" x2="14" y2="4"/></svg>;
-    case "Transport": return <svg {...s} viewBox="0 0 24 24"><rect {...p} x="1" y="3" width="15" height="13" rx="2"/><path {...p} d="M16 8h4l3 3v5h-7V8z"/><circle {...p} cx="5.5" cy="18.5" r="2.5"/><circle {...p} cx="18.5" cy="18.5" r="2.5"/></svg>;
-    case "Belanja":   return <svg {...s} viewBox="0 0 24 24"><path {...p} d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><line {...p} x1="3" y1="6" x2="21" y2="6"/><path {...p} d="M16 10a4 4 0 0 1-8 0"/></svg>;
-    case "Hiburan":   return <svg {...s} viewBox="0 0 24 24"><polygon {...p} points="23 7 16 12 23 17 23 7"/><rect {...p} x="1" y="5" width="15" height="14" rx="2"/></svg>;
-    case "Kesehatan": return <svg {...s} viewBox="0 0 24 24"><path {...p} d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>;
-    case "Gaji":      return <svg {...s} viewBox="0 0 24 24"><rect {...p} x="2" y="7" width="20" height="14" rx="2"/><path {...p} d="M16 7V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v2"/><line {...p} x1="12" y1="12" x2="12" y2="16"/><line {...p} x1="10" y1="14" x2="14" y2="14"/></svg>;
-    case "Bonus":     return <svg {...s} viewBox="0 0 24 24"><polygon {...p} points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>;
-    case "Investasi": return <svg {...s} viewBox="0 0 24 24"><polyline {...p} points="23 6 13.5 15.5 8.5 10.5 1 18"/><polyline {...p} points="17 6 23 6 23 12"/></svg>;
-    case "Allowance": return <svg {...s} viewBox="0 0 24 24"><path {...p} d="M20 12V22H4V12"/><path {...p} d="M22 7H2v5h20V7z"/><path {...p} d="M12 22V7"/><path {...p} d="M12 7H7.5a2.5 2.5 0 0 1 0-5C11 2 12 7 12 7z"/><path {...p} d="M12 7h4.5a2.5 2.5 0 0 0 0-5C13 2 12 7 12 7z"/></svg>;
-    case "Business":  return <svg {...s} viewBox="0 0 24 24"><path {...p} d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline {...p} points="9 22 9 12 15 12 15 22"/></svg>;
-    case "Gift":      return <svg {...s} viewBox="0 0 24 24"><path {...p} d="M20 12v10H4V12"/><path {...p} d="M22 7H2v5h20V7z"/><path {...p} d="M12 22V7"/><path {...p} d="M12 7H7.5a2.5 2.5 0 0 1 0-5C11 2 12 7 12 7z"/><path {...p} d="M12 7h4.5a2.5 2.5 0 0 0 0-5C13 2 12 7 12 7z"/></svg>;
-    default:          return <svg {...s} viewBox="0 0 24 24"><circle {...p} cx="12" cy="12" r="10"/><line {...p} x1="12" y1="8" x2="12" y2="12"/><line {...p} x1="12" y1="16" x2="12.01" y2="16"/></svg>;
+    case "Makanan":   return <Utensils style={style} />;
+    case "Transport": return <Car style={style} />;
+    case "Belanja":   return <ShoppingBag style={style} />;
+    case "Hiburan":   return <Film style={style} />;
+    case "Kesehatan": return <HeartPulse style={style} />;
+    case "Gaji":      return <Wallet style={style} />;
+    case "Bonus":     return <Star style={style} />;
+    case "Investasi": return <TrendingUp style={style} />;
+    case "Allowance": return <Tag style={style} />;
+    case "Business":  return <Briefcase style={style} />;
+    case "Gift":      return <Gift style={style} />;
+    default:          return <CircleDot style={style} />;
   }
 }
 
@@ -73,63 +120,103 @@ type SummaryShape = ReturnType<typeof useMonthlySummary>;
 // Root
 // ─────────────────────────────────────────────────────────────────────────────
 
-export default function MobileDashboard() {
+export default function MobileDashboard({ txStore }: { txStore: UseTransactionsResult }) {
   const { theme, toggleTheme } = useTheme();
-  const { transactions, archivedMonths, loading, error, addTransaction, updateTransaction, removeTransaction, archiveMonth, getArchivedTransactions } = useTransactions();
+  const {
+    transactions,
+    archivedMonths,
+    loading,
+    error,
+    clearError,
+    addTransaction,
+    updateTransaction,
+    removeTransaction,
+    archiveMonth,
+    getArchivedTransactions,
+  } = txStore;
 
-  const [activeTab, setActiveTab]   = useState<Tab>("home");
-  const [period, setPeriod]         = useState("");
-  const [months, setMonths]         = useState<MonthOption[]>([]);
-  const [txType, setTxType]         = useState<TxType>("expense");
-  const [amount, setAmount]         = useState("");
-  const [category, setCategory]     = useState("");
-  const [note, setNote]             = useState("");
-  const [date, setDate]             = useState("");
-  const [formError, setFormError]   = useState("");
-  const [editingId, setEditingId]   = useState<string | null>(null);
-  const [mounted, setMounted]       = useState(false);
-  const [todayLabel, setTodayLabel] = useState("");
+  const clientToday = useSyncExternalStore(noopSubscribe, localToday, () => "");
+  const todayLabel = useSyncExternalStore(noopSubscribe, getMobileTodayLabel, () => "");
+  const months = useMemo<MonthOption[]>(
+    () => (clientToday ? monthsList() : []),
+    [clientToday],
+  );
+
+  const [activeTab, setActiveTab] = useState<Tab>("home");
+  const [periodOverride, setPeriodOverride] = useState<string | null>(null);
+  const [txType, setTxType] = useState<TxType>("expense");
+  const [amount, setAmount] = useState("");
+  const [category, setCategory] = useState("");
+  const [note, setNote] = useState("");
+  const [dateOverride, setDateOverride] = useState<string | null>(null);
+  const [formError, setFormError] = useState("");
+  const [editingId, setEditingId] = useState<string | null>(null);
   const [showArchive, setShowArchive] = useState(false);
+  const [customBudget, setCustomBudget] = useState<number>(() => readStoredBudget());
+  const [dismissedTip, setDismissedTip] = useState(false);
 
-  useEffect(() => {
-    const now = new Date();
-    const d = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
-    setDate(d);
-    setPeriod(monthKey(d));
-    setMonths(monthsList());
-    setTodayLabel(now.toLocaleDateString("id-ID", { weekday: "short", day: "numeric", month: "long", year: "numeric" }));
-    setMounted(true);
-  }, []);
-
+  const date = dateOverride ?? clientToday;
+  const period = periodOverride ?? (clientToday ? monthKey(clientToday) : "");
   const summary = useMonthlySummary(transactions, period);
 
+  const updateBudget = (next: number) => {
+    setCustomBudget(next);
+    try {
+      if (next > 0) localStorage.setItem(BUDGET_STORAGE_KEY, String(next));
+      else localStorage.removeItem(BUDGET_STORAGE_KEY);
+    } catch {
+      // ignore
+    }
+  };
+
   const resetForm = () => {
-    setEditingId(null); setTxType("expense"); setAmount(""); setCategory(""); setNote("");
-    const n = new Date();
-    setDate(`${n.getFullYear()}-${String(n.getMonth() + 1).padStart(2, "0")}-${String(n.getDate()).padStart(2, "0")}`);
+    setEditingId(null);
+    setTxType("expense");
+    setAmount("");
+    setCategory("");
+    setNote("");
+    setDateOverride(null);
     setFormError("");
   };
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
     const value = Number(amount.replace(/[^\d]/g, ""));
-    if (!Number.isFinite(value) || value <= 0) { setFormError("Masukkan jumlah yang valid."); return; }
-    if (!category) { setFormError("Pilih kategori."); return; }
-    if (!date)     { setFormError("Pilih tanggal."); return; }
-    const input: TransactionInput = { type: txType, amount: value, category, note, date };
-    if (editingId) { void updateTransaction(editingId, input); }
-    else           { void addTransaction(input); }
+    if (!Number.isSafeInteger(value) || value <= 0) {
+      setFormError("Masukkan jumlah yang valid.");
+      return;
+    }
+    if (!category) {
+      setFormError("Pilih kategori terlebih dahulu.");
+      return;
+    }
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) {
+      setFormError("Pilih tanggal yang valid.");
+      return;
+    }
+    const input: TransactionInput = { type: txType, amount: value, category, note: note.trim(), date };
+    if (editingId) {
+      void updateTransaction(editingId, input);
+    } else {
+      void addTransaction(input);
+    }
     resetForm();
     setActiveTab("home");
   };
 
   const startEdit = (tx: Transaction) => {
-    setEditingId(tx.id); setTxType(tx.type); setAmount(String(tx.amount));
-    setCategory(tx.category); setNote(tx.note); setDate(tx.date);
-    setFormError(""); setActiveTab("tambah");
+    setEditingId(tx.id);
+    setTxType(tx.type);
+    setAmount(String(tx.amount));
+    setCategory(tx.category);
+    setNote(tx.note);
+    setDateOverride(tx.date);
+    setFormError("");
+    setActiveTab("tambah");
   };
 
   const remove = (id: string) => {
+    if (!confirm("Hapus transaksi ini?")) return;
     void removeTransaction(id);
     if (editingId === id) resetForm();
   };
@@ -139,57 +226,116 @@ export default function MobileDashboard() {
     setActiveTab(t);
   };
 
-  if (!mounted) return <div style={{ minHeight: "100vh", backgroundColor: getM("light").bg }} />;
-
-  const M = getM(theme);
-
   return (
-    <div style={{ minHeight: "100vh", backgroundColor: M.bg, color: M.text }}>
-      <div style={{ paddingBottom: 88 }}>
+    <div style={{ minHeight: "100vh", backgroundColor: "var(--bg)", color: "var(--text)" }}>
+      <div className="pb-24">
         {error && (
-          <div style={{ margin: "12px 16px 0", backgroundColor: M.expenseBg, border: `1px solid ${M.expense}`, borderRadius: 10, padding: "10px 14px", fontSize: 13, color: M.expense, display: "flex", alignItems: "center", gap: 8 }}>
-            ⚠️ {error}
+          <div
+            role="alert"
+            style={{
+              margin: "12px 16px 0",
+              backgroundColor: "var(--expense-bg)",
+              border: "1px solid var(--expense)",
+              borderRadius: 12,
+              padding: "10px 14px",
+              fontSize: 13,
+              color: "var(--expense)",
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "space-between",
+              gap: 8,
+            }}
+          >
+            <span style={{ display: "flex", alignItems: "center", gap: 8 }}>
+              <AlertTriangle style={{ width: 15, height: 15, flexShrink: 0 }} />
+              {error}
+            </span>
+            <button
+              type="button"
+              aria-label="Tutup pesan error"
+              onClick={clearError}
+              style={{ background: "transparent", border: "none", color: "var(--expense)", cursor: "pointer", display: "flex" }}
+            >
+              <X style={{ width: 14, height: 14 }} />
+            </button>
           </div>
         )}
 
         {activeTab === "home" && (
-          <HomeTab theme={theme} toggleTheme={toggleTheme} todayLabel={todayLabel}
-            summary={summary} transactions={transactions} loading={loading}
-            onEdit={startEdit} onRemove={remove} onViewAll={() => setActiveTab("analisis")} />
-        )}
-        {activeTab === "tambah" && (
-          <TambahTab
-            txType={txType} setTxType={(t) => { setTxType(t); setCategory(""); }}
-            amount={amount} setAmount={setAmount}
-            category={category} setCategory={setCategory}
-            note={note} setNote={setNote}
-            date={date} setDate={setDate}
-            error={formError} submit={submit}
-            editingId={editingId}
-            onCancel={() => { resetForm(); setActiveTab("home"); }}
+          <BerandaTab
             theme={theme}
+            toggleTheme={toggleTheme}
+            todayLabel={todayLabel}
+            todayIso={clientToday}
+            summary={summary}
+            transactions={transactions}
+            loading={loading}
+            customBudget={customBudget}
+            onUpdateBudget={updateBudget}
+            dismissedTip={dismissedTip}
+            onDismissTip={() => setDismissedTip(true)}
+            onOpenArchive={() => setShowArchive(true)}
+            hasArchives={archivedMonths.length > 0}
+            onEdit={startEdit}
+            onRemove={remove}
+            onViewAll={() => setActiveTab("analisis")}
           />
         )}
+
+        {activeTab === "tambah" && (
+          <CatatTab
+            txType={txType}
+            setTxType={(t) => {
+              setTxType(t);
+              setCategory("");
+            }}
+            amount={amount}
+            setAmount={setAmount}
+            category={category}
+            setCategory={setCategory}
+            note={note}
+            setNote={setNote}
+            date={date}
+            setDate={setDateOverride}
+            error={formError}
+            submit={submit}
+            editingId={editingId}
+            onCancel={() => {
+              resetForm();
+              setActiveTab("home");
+            }}
+          />
+        )}
+
         {activeTab === "analisis" && (
           <AnalisisTab
-            theme={theme} period={period} months={months} setPeriod={setPeriod}
-            summary={summary} transactions={transactions}
-            onEdit={startEdit} onRemove={remove}
+            period={period}
+            months={months}
+            setPeriod={setPeriodOverride}
+            summary={summary}
+            transactions={transactions}
+            customBudget={customBudget}
+            onEdit={startEdit}
+            onRemove={remove}
             archivedMonths={archivedMonths}
-            onArchive={(month) => { if (confirm(`Arsipkan semua transaksi ${month}? Bulan ini akan direset ke 0.`)) void archiveMonth(month); }}
+            onArchive={(month) => {
+              if (confirm(`Arsipkan semua transaksi ${fmtMonth(month)}? Bulan ini akan direset ke 0.`)) {
+                void archiveMonth(month);
+              }
+            }}
             onShowArchive={() => setShowArchive(true)}
           />
         )}
       </div>
 
-      <BottomNav activeTab={activeTab} onTabChange={switchTab} theme={theme} />
+      <BottomNav activeTab={activeTab} onTabChange={switchTab} />
 
       {showArchive && (
-        <MobileArchiveModal
+        <ArchiveModal
           archivedMonths={archivedMonths}
           getArchivedTransactions={getArchivedTransactions}
           onClose={() => setShowArchive(false)}
-          theme={theme}
+          fullScreen
         />
       )}
     </div>
@@ -197,93 +343,92 @@ export default function MobileDashboard() {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// BottomNav
+// BottomNav — 3 items: Beranda | + Catat | Analisis
 // ─────────────────────────────────────────────────────────────────────────────
 
-function BottomNav({ activeTab, onTabChange, theme }: {
-  activeTab: Tab; onTabChange: (t: Tab) => void; theme: "light" | "dark";
-}) {
-  const M = getM(theme);
-
-  const tabs: { key: Tab; label: string; icon: (active: boolean) => React.ReactNode }[] = [
-    {
-      key: "home", label: "Home",
-      icon: (active) => (
-        <svg width="22" height="22" viewBox="0 0 24 24"
-          fill={active ? M.accent : "none"}
-          stroke={active ? M.accent : M.muted}
-          strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-          <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>
-          <polyline points="9 22 9 12 15 12 15 22"/>
-        </svg>
-      ),
-    },
-    {
-      key: "tambah", label: "Tambah",
-      icon: (active) => (
-        <div style={{
-          width: 46, height: 46, borderRadius: 99,
-          backgroundColor: active ? M.accent : M.accent,
-          display: "flex", alignItems: "center", justifyContent: "center",
-          boxShadow: `0 4px 16px ${M.accentShadow}`,
-        }}>
-          <svg width="22" height="22" viewBox="0 0 24 24" fill="none"
-            stroke="#fff" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-            <line x1="12" y1="5" x2="12" y2="19"/>
-            <line x1="5" y1="12" x2="19" y2="12"/>
-          </svg>
-        </div>
-      ),
-    },
-    {
-      key: "analisis", label: "Analisis",
-      icon: (active) => (
-        <svg width="22" height="22" viewBox="0 0 24 24" fill="none"
-          stroke={active ? M.accent : M.muted}
-          strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-          <line x1="18" y1="20" x2="18" y2="10"/>
-          <line x1="12" y1="20" x2="12" y2="4"/>
-          <line x1="6"  y1="20" x2="6"  y2="14"/>
-        </svg>
-      ),
-    },
+function BottomNav({ activeTab, onTabChange }: { activeTab: Tab; onTabChange: (t: Tab) => void }) {
+  const tabs: { key: Tab; label: string; isCta?: boolean }[] = [
+    { key: "home", label: "Beranda" },
+    { key: "tambah", label: "Catat", isCta: true },
+    { key: "analisis", label: "Analisis" },
   ];
 
   return (
-    <nav style={{
-      position: "fixed", bottom: 0, left: 0, right: 0, zIndex: 50,
-      backgroundColor: M.navBg,
-      boxShadow: M.navShadow,
-      borderTop: `1px solid ${M.navBorder}`,
-      borderTopLeftRadius: 20, borderTopRightRadius: 20,
-      display: "flex", justifyContent: "space-around", alignItems: "center",
-      height: 68,
-      paddingBottom: "env(safe-area-inset-bottom)",
-    }}>
-      {tabs.map(({ key, label, icon }) => {
+    <nav
+      aria-label="Navigasi utama"
+      className="fixed bottom-0 left-0 right-0 z-50 flex items-center justify-around"
+      style={{
+        backgroundColor: "var(--card)",
+        boxShadow: "0 -4px 20px rgba(0, 0, 0, 0.08)",
+        borderTop: "1px solid var(--border)",
+        borderTopLeftRadius: 20,
+        borderTopRightRadius: 20,
+        height: 70,
+        paddingBottom: "env(safe-area-inset-bottom)",
+      }}
+    >
+      {tabs.map(({ key, label, isCta }) => {
         const active = activeTab === key;
-        const isCta = key === "tambah";
         return (
-          <button key={key} type="button" onClick={() => onTabChange(key)} style={{
-            flex: 1, display: "flex", flexDirection: "column",
-            alignItems: "center", justifyContent: "center",
-            gap: isCta ? 2 : 4,
-            padding: isCta ? "0 0 2px" : "8px 0 6px",
-            border: "none", cursor: "pointer", backgroundColor: "transparent",
-          }}>
-            {isCta ? icon(active) : (
-              <div style={{
-                padding: "4px 14px", borderRadius: 99,
-                backgroundColor: active ? M.accentDim : "transparent",
-                transition: "background-color 0.2s",
-              }}>
-                {icon(active)}
+          <button
+            key={key}
+            type="button"
+            onClick={() => onTabChange(key)}
+            style={{
+              flex: 1,
+              display: "flex",
+              flexDirection: "column",
+              alignItems: "center",
+              justifyContent: "center",
+              gap: isCta ? 3 : 4,
+              padding: isCta ? "0 0 2px" : "8px 0 6px",
+              border: "none",
+              cursor: "pointer",
+              backgroundColor: "transparent",
+            }}
+          >
+            {isCta ? (
+              <div
+                style={{
+                  width: 44,
+                  height: 44,
+                  borderRadius: 99,
+                  backgroundColor: "var(--accent)",
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  marginTop: -12,
+                  boxShadow: "0 4px 14px rgba(217, 107, 39, 0.45)",
+                }}
+              >
+                <Plus style={{ width: 22, height: 22, color: "#fff" }} />
+              </div>
+            ) : (
+              <div
+                style={{
+                  padding: "4px 14px",
+                  borderRadius: 99,
+                  backgroundColor: active ? "var(--accent-dim)" : "transparent",
+                  transition: "background-color 0.2s",
+                }}
+              >
+                {key === "home" ? (
+                  <Home style={{ width: 20, height: 20, color: active ? "var(--accent)" : "var(--muted)" }} />
+                ) : (
+                  <BarChart3 style={{ width: 20, height: 20, color: active ? "var(--accent)" : "var(--muted)" }} />
+                )}
               </div>
             )}
-            <span style={{
-              fontSize: 11, fontWeight: active ? 700 : 500, lineHeight: 1,
-              color: active ? M.accent : M.muted,
-            }}>{label}</span>
+            <span
+              style={{
+                fontSize: 11,
+                fontWeight: active ? 700 : 500,
+                lineHeight: 1,
+                color: active ? "var(--accent)" : "var(--muted)",
+              }}
+            >
+              {label}
+            </span>
           </button>
         );
       })}
@@ -292,140 +437,434 @@ function BottomNav({ activeTab, onTabChange, theme }: {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// HomeTab
+// 1. BERANDA TAB
 // ─────────────────────────────────────────────────────────────────────────────
 
-function HomeTab({ theme, toggleTheme, todayLabel, summary, transactions, loading, onEdit, onRemove, onViewAll }: {
-  theme: "light" | "dark"; toggleTheme: () => void; todayLabel: string;
-  summary: SummaryShape; transactions: Transaction[]; loading: boolean;
-  onEdit: (tx: Transaction) => void; onRemove: (id: string) => void;
+function BerandaTab({
+  theme,
+  toggleTheme,
+  todayLabel,
+  todayIso,
+  summary,
+  transactions,
+  loading,
+  customBudget,
+  onUpdateBudget,
+  dismissedTip,
+  onDismissTip,
+  onOpenArchive,
+  hasArchives,
+  onEdit,
+  onRemove,
+  onViewAll,
+}: {
+  theme: "light" | "dark";
+  toggleTheme: () => void;
+  todayLabel: string;
+  todayIso: string;
+  summary: SummaryShape;
+  transactions: Transaction[];
+  loading: boolean;
+  customBudget: number;
+  onUpdateBudget: (n: number) => void;
+  dismissedTip: boolean;
+  onDismissTip: () => void;
+  onOpenArchive: () => void;
+  hasArchives: boolean;
+  onEdit: (tx: Transaction) => void;
+  onRemove: (id: string) => void;
   onViewAll: () => void;
 }) {
-  const M = getM(theme);
+  const chart7d = useDailyExpenseChart(transactions);
+
+  const effectiveBudget = customBudget > 0 ? customBudget : summary.income;
+  const remaining = effectiveBudget > 0 ? effectiveBudget - summary.expense : summary.balance;
+  const usedPct = effectiveBudget > 0 ? Math.min(100, Math.round((summary.expense / effectiveBudget) * 100)) : 0;
+  const daysLeft = getDaysRemainingInMonth(todayIso);
+
+  const savingRate = summary.income > 0 ? Math.round((summary.balance / summary.income) * 100) : 0;
+  const healthStatus =
+    summary.income === 0
+      ? "Belum ada pemasukan"
+      : savingRate >= 20
+      ? "Sangat Sehat"
+      : savingRate >= 0
+      ? "Cukup Stabil"
+      : "Defisit";
+
+  const topCat = summary.byCategory[0];
+  const shortInsight = topCat
+    ? `Pengeluaran terbesar bulan ini di ${topCat[0]} (${toRupiah(topCat[1])}). Cek tab Analisis untuk tips hemat!`
+    : "Catat pengeluaran harianmu untuk melihat pola belanja dan tips hemat otomatis.";
+
+  const handleEditBudget = () => {
+    const raw = prompt(
+      "Masukkan target anggaran bulanan (Rp), atau kosongkan untuk mengikuti total pemasukan:",
+      customBudget > 0 ? String(customBudget) : "",
+    );
+    if (raw === null) return;
+    const cleaned = Number(raw.replace(/[^\d]/g, ""));
+    onUpdateBudget(Number.isFinite(cleaned) && cleaned > 0 ? cleaned : 0);
+  };
 
   return (
-    <div style={{ opacity: loading ? 0.6 : 1, transition: "opacity 0.3s" }}>
+    <div style={{ opacity: loading ? 0.6 : 1, transition: "opacity 0.3s", padding: "14px 16px 0" }}>
       {/* Header */}
-      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "16px 16px 12px", backgroundColor: M.bg }}>
+      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 14 }}>
         <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-          <div style={{ width: 36, height: 36, borderRadius: 10, backgroundColor: M.accent, color: "#fff", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 17, fontWeight: 800, flexShrink: 0, boxShadow: `0 2px 8px ${M.accentShadow}` }}>K</div>
+          <div
+            style={{
+              width: 38,
+              height: 38,
+              borderRadius: 99,
+              backgroundColor: "var(--accent)",
+              color: "#fff",
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              fontSize: 16,
+              fontWeight: 800,
+              flexShrink: 0,
+              boxShadow: "0 2px 8px rgba(217, 107, 39, 0.35)",
+            }}
+          >
+            K
+          </div>
           <div>
-            <div style={{ fontSize: 15, fontWeight: 700, color: M.text, lineHeight: 1.2 }}>KeuanganKu</div>
-            <div style={{ fontSize: 11, color: M.muted, lineHeight: 1.2 }}>{todayLabel}</div>
-          </div>
-        </div>
-        <button type="button" onClick={toggleTheme} aria-label="Ganti tema" style={{
-          width: 36, height: 36, borderRadius: 99, display: "flex", alignItems: "center", justifyContent: "center",
-          backgroundColor: M.card, border: `1px solid ${M.border}`, color: M.muted, cursor: "pointer", boxShadow: M.shadow,
-        }}>
-          {theme === "dark"
-            ? <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
-            : <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
-          }
-        </button>
-      </div>
-
-      <div style={{ padding: "0 16px" }}>
-        {/* 2-col summary */}
-        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10, marginBottom: 10 }}>
-          <MiniCard theme={theme} label="Pemasukan" value={toRupiah(summary.income)}
-            change={summary.prevIncome > 0 ? `${summary.income >= summary.prevIncome ? "▲" : "▼"} ${Math.abs(Math.round(((summary.income - summary.prevIncome) / summary.prevIncome) * 100))}%` : undefined}
-            variant="income" />
-          <MiniCard theme={theme} label="Pengeluaran" value={toRupiah(summary.expense)}
-            change={summary.prevExpense > 0 ? `${summary.expense >= summary.prevExpense ? "▲" : "▼"} ${Math.abs(Math.round(((summary.expense - summary.prevExpense) / summary.prevExpense) * 100))}%` : undefined}
-            variant="expense" />
-        </div>
-
-        {/* Saldo full-width */}
-        <BalanceCard theme={theme} value={toRupiah(summary.balance)} />
-
-        {/* Chart */}
-        <div style={{ marginTop: 14 }}>
-          <DailyExpenseChart transactions={transactions} theme={theme} />
-        </div>
-
-        {/* Recent transactions */}
-        <div style={{ marginTop: 20, marginBottom: 4 }}>
-          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 12 }}>
-            <span style={{ fontSize: 15, fontWeight: 700, color: M.text }}>Transaksi Terbaru</span>
-            <button type="button" onClick={onViewAll} style={{ fontSize: 12, color: M.accent, fontWeight: 600, background: "none", border: "none", cursor: "pointer", padding: 0 }}>
-              Lihat Semua →
-            </button>
-          </div>
-          {summary.recent.length === 0 ? (
-            <div style={{ padding: "28px 0", textAlign: "center", backgroundColor: M.card, borderRadius: 14, border: `1px solid ${M.border}` }}>
-              <p style={{ fontSize: 13, color: M.muted }}>Belum ada transaksi.</p>
+            <div style={{ fontSize: 15, fontWeight: 700, color: "var(--text)", lineHeight: 1.2 }}>
+              Halo, KeuanganKu
             </div>
-          ) : summary.recent.map((tx) => (
-            <TxRow key={tx.id} tx={tx} theme={theme} onEdit={onEdit} onRemove={onRemove} />
-          ))}
+            <div style={{ fontSize: 11, color: "var(--muted)", lineHeight: 1.3 }}>{todayLabel}</div>
+          </div>
+        </div>
+
+        <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+          {/* Theme switch pill */}
+          <button
+            type="button"
+            onClick={toggleTheme}
+            aria-label={theme === "dark" ? "Aktifkan mode terang" : "Aktifkan mode gelap"}
+            style={{
+              width: 48,
+              height: 28,
+              borderRadius: 99,
+              backgroundColor: "var(--surface2)",
+              border: "1px solid var(--border)",
+              padding: 3,
+              display: "flex",
+              alignItems: "center",
+              justifyContent: theme === "dark" ? "flex-end" : "flex-start",
+              cursor: "pointer",
+            }}
+          >
+            <span
+              style={{
+                width: 20,
+                height: 20,
+                borderRadius: 99,
+                backgroundColor: "var(--card)",
+                boxShadow: "var(--shadow-sm)",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                color: "var(--accent)",
+              }}
+            >
+              {theme === "dark" ? <Moon style={{ width: 12, height: 12 }} /> : <Sun style={{ width: 12, height: 12 }} />}
+            </span>
+          </button>
+
+          {hasArchives && (
+            <button
+              type="button"
+              onClick={onOpenArchive}
+              aria-label="Lihat arsip transaksi"
+              style={{
+                width: 34,
+                height: 34,
+                borderRadius: 99,
+                backgroundColor: "var(--card)",
+                border: "1px solid var(--border)",
+                color: "var(--text2)",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                cursor: "pointer",
+                boxShadow: "var(--shadow-sm)",
+              }}
+            >
+              <Archive style={{ width: 15, height: 15 }} />
+            </button>
+          )}
         </div>
       </div>
-    </div>
-  );
-}
 
-// ─────────────────────────────────────────────────────────────────────────────
-// MiniCard
-// ─────────────────────────────────────────────────────────────────────────────
+      {/* Hero Budget / Balance Card */}
+      <div
+        style={{
+          backgroundColor: "var(--card)",
+          border: "1px solid var(--border)",
+          borderRadius: 18,
+          padding: "16px 16px 14px",
+          boxShadow: "var(--shadow-sm)",
+          marginBottom: 10,
+        }}
+      >
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 4 }}>
+          <span style={{ fontSize: 12, fontWeight: 600, color: "var(--text2)" }}>
+            {effectiveBudget > 0 ? "Sisa Anggaran Bulan Ini" : "Saldo Bulan Ini"}
+          </span>
+          <button
+            type="button"
+            onClick={handleEditBudget}
+            aria-label="Atur target anggaran"
+            style={{
+              display: "flex",
+              alignItems: "center",
+              gap: 4,
+              fontSize: 11,
+              fontWeight: 600,
+              color: "var(--accent)",
+              backgroundColor: "var(--accent-dim)",
+              border: "none",
+              borderRadius: 99,
+              padding: "3px 9px",
+              cursor: "pointer",
+            }}
+          >
+            <Pencil style={{ width: 10, height: 10 }} />
+            Anggaran
+          </button>
+        </div>
 
-function MiniCard({ label, value, change, variant, theme }: {
-  label: string; value: string; change?: string;
-  variant: "income" | "expense"; theme: "light" | "dark";
-}) {
-  const M = getM(theme);
-  const isIncome = variant === "income";
-  const color  = isIncome ? M.income  : M.expense;
-  const bgTint = isIncome ? M.incomeBg : M.expenseBg;
-  const isUp   = change?.startsWith("▲");
+        <p
+          style={{
+            fontSize: 26,
+            fontWeight: 800,
+            color: remaining < 0 ? "var(--expense)" : "var(--text)",
+            fontVariantNumeric: "tabular-nums",
+            margin: "0 0 2px",
+            lineHeight: 1.15,
+          }}
+        >
+          {toRupiah(remaining)}
+        </p>
+        <p style={{ fontSize: 11, color: "var(--muted)", margin: "0 0 10px" }}>
+          {effectiveBudget > 0
+            ? `Sisa dari anggaran ${toRupiah(effectiveBudget)}`
+            : "Ketuk Anggaran untuk menetapkan batas bulanan"}
+        </p>
 
-  return (
-    <div style={{ borderRadius: 16, padding: "14px 14px 12px", backgroundColor: M.card, border: `1px solid ${M.border}`, boxShadow: M.shadow }}>
-      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 8 }}>
-        <span style={{ fontSize: 11, color: M.muted, fontWeight: 500 }}>{label}</span>
-        <div style={{ width: 26, height: 26, borderRadius: 8, backgroundColor: bgTint, display: "flex", alignItems: "center", justifyContent: "center" }}>
-          {isIncome
-            ? <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="23 6 13.5 15.5 8.5 10.5 1 18"/><polyline points="17 6 23 6 23 12"/></svg>
-            : <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="23 18 13.5 8.5 8.5 13.5 1 6"/><polyline points="17 18 23 18 23 12"/></svg>
-          }
+        {/* Progress Bar */}
+        <div style={{ height: 7, borderRadius: 99, backgroundColor: "var(--surface2)", overflow: "hidden", marginBottom: 6 }}>
+          <div
+            style={{
+              height: "100%",
+              width: `${usedPct}%`,
+              borderRadius: 99,
+              backgroundColor: usedPct >= 90 ? "var(--expense)" : "var(--accent)",
+              transition: "width 0.3s ease",
+            }}
+          />
+        </div>
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", fontSize: 11, color: "var(--muted)" }}>
+          <span>{usedPct}% terpakai</span>
+          <span>Sisa {daysLeft} hari lagi</span>
         </div>
       </div>
-      <p style={{ fontSize: 17, fontWeight: 700, color, fontVariantNumeric: "tabular-nums", lineHeight: 1.1 }}>{value}</p>
-      {change && (
-        <span style={{
-          display: "inline-block", marginTop: 5,
-          fontSize: 10, fontWeight: 700, color: isUp ? M.income : M.expense,
-          backgroundColor: isUp ? M.incomeBg : M.expenseBg,
-          padding: "2px 8px", borderRadius: 99,
-        }}>{change}</span>
+
+      {/* Pemasukan & Pengeluaran + Tingkat Tabungan */}
+      <div
+        style={{
+          backgroundColor: "var(--card)",
+          border: "1px solid var(--border)",
+          borderRadius: 16,
+          padding: "12px 16px",
+          boxShadow: "var(--shadow-sm)",
+          marginBottom: 12,
+        }}
+      >
+        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8, marginBottom: 8 }}>
+          <div style={{ backgroundColor: "var(--income-bg)", borderRadius: 12, padding: "10px 12px" }}>
+            <div style={{ fontSize: 11, color: "var(--text2)", fontWeight: 500, marginBottom: 4 }}>Pemasukan</div>
+            <div style={{ display: "flex", alignItems: "center", gap: 4 }}>
+              <ArrowUpRight style={{ width: 14, height: 14, color: "var(--income)", flexShrink: 0 }} />
+              <span style={{ fontSize: 14, fontWeight: 700, color: "var(--income)", fontVariantNumeric: "tabular-nums" }}>
+                {toRupiah(summary.income)}
+              </span>
+            </div>
+          </div>
+          <div style={{ backgroundColor: "var(--expense-bg)", borderRadius: 12, padding: "10px 12px" }}>
+            <div style={{ fontSize: 11, color: "var(--text2)", fontWeight: 500, marginBottom: 4 }}>Pengeluaran</div>
+            <div style={{ display: "flex", alignItems: "center", gap: 4 }}>
+              <ArrowDownRight style={{ width: 14, height: 14, color: "var(--expense)", flexShrink: 0 }} />
+              <span style={{ fontSize: 14, fontWeight: 700, color: "var(--expense)", fontVariantNumeric: "tabular-nums" }}>
+                {toRupiah(summary.expense)}
+              </span>
+            </div>
+          </div>
+        </div>
+        <div style={{ textAlign: "center", fontSize: 11, color: "var(--text2)", fontWeight: 500, padding: "2px 0" }}>
+          Tingkat Tabungan: <strong style={{ color: "var(--text)" }}>{savingRate}%</strong> ({healthStatus})
+        </div>
+      </div>
+
+      {/* Tren Pengeluaran 7 Hari (Bar Chart) */}
+      <div
+        style={{
+          backgroundColor: "var(--card)",
+          border: "1px solid var(--border)",
+          borderRadius: 16,
+          padding: "14px 14px 10px",
+          boxShadow: "var(--shadow-sm)",
+          marginBottom: 12,
+        }}
+      >
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 10 }}>
+          <span style={{ fontSize: 13, fontWeight: 700, color: "var(--text)" }}>Tren Pengeluaran 7 Hari</span>
+          <span style={{ fontSize: 12, fontWeight: 700, color: "var(--accent)", fontVariantNumeric: "tabular-nums" }}>
+            {toRupiah(chart7d.totalExpense)}
+          </span>
+        </div>
+        <div style={{ height: 130 }}>
+          {chart7d.points.every((p) => p.expense === 0) ? (
+            <div
+              style={{
+                height: "100%",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                borderRadius: 10,
+                border: "1px dashed var(--border2)",
+              }}
+            >
+              <span style={{ fontSize: 12, color: "var(--muted)" }}>Belum ada pengeluaran 7 hari terakhir</span>
+            </div>
+          ) : (
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart data={chart7d.points} margin={{ top: 4, right: 2, left: 2, bottom: 0 }}>
+                <XAxis
+                  dataKey="label"
+                  tick={{ fontSize: 10, fill: "var(--chart-tick)" }}
+                  axisLine={false}
+                  tickLine={false}
+                />
+                <Tooltip
+                  cursor={{ fill: "var(--accent-dim)" }}
+                  formatter={(v: unknown) => [toRupiah(Number(v)), "Pengeluaran"]}
+                  contentStyle={{
+                    fontSize: 11,
+                    borderRadius: 10,
+                    backgroundColor: "var(--card)",
+                    border: "1px solid var(--border)",
+                    color: "var(--text)",
+                  }}
+                />
+                <Bar dataKey="expense" fill="var(--accent)" radius={[6, 6, 0, 0]} maxBarSize={28} isAnimationActive={false} />
+              </BarChart>
+            </ResponsiveContainer>
+          )}
+        </div>
+      </div>
+
+      {/* Wawasan AI Singkat Banner */}
+      {!dismissedTip && (
+        <div
+          style={{
+            backgroundColor: "var(--accent-dim)",
+            border: "1px solid var(--border)",
+            borderRadius: 14,
+            padding: "11px 12px",
+            display: "flex",
+            alignItems: "flex-start",
+            gap: 10,
+            marginBottom: 16,
+          }}
+        >
+          <div
+            style={{
+              width: 26,
+              height: 26,
+              borderRadius: 8,
+              backgroundColor: "var(--card)",
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              flexShrink: 0,
+              marginTop: 1,
+            }}
+          >
+            <Sparkles style={{ width: 13, height: 13, color: "var(--accent)" }} />
+          </div>
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <div style={{ fontSize: 12, fontWeight: 700, color: "var(--text)", marginBottom: 2 }}>
+              Wawasan AI Singkat
+            </div>
+            <p style={{ fontSize: 11, color: "var(--text2)", lineHeight: 1.45, margin: 0 }}>
+              {shortInsight}
+            </p>
+          </div>
+          <button
+            type="button"
+            aria-label="Tutup wawasan singkat"
+            onClick={onDismissTip}
+            style={{
+              background: "transparent",
+              border: "none",
+              color: "var(--muted)",
+              cursor: "pointer",
+              padding: 2,
+              display: "flex",
+              flexShrink: 0,
+            }}
+          >
+            <X style={{ width: 14, height: 14 }} />
+          </button>
+        </div>
       )}
-    </div>
-  );
-}
 
-// ─────────────────────────────────────────────────────────────────────────────
-// BalanceCard
-// ─────────────────────────────────────────────────────────────────────────────
+      {/* Transaksi Terbaru */}
+      <div>
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 10 }}>
+          <span style={{ fontSize: 14, fontWeight: 700, color: "var(--text)" }}>Transaksi Terbaru</span>
+          <button
+            type="button"
+            onClick={onViewAll}
+            style={{
+              fontSize: 12,
+              color: "var(--accent)",
+              fontWeight: 600,
+              background: "none",
+              border: "none",
+              cursor: "pointer",
+              padding: 0,
+              display: "flex",
+              alignItems: "center",
+              gap: 4,
+            }}
+          >
+            Lihat Semua
+            <ArrowRight style={{ width: 13, height: 13 }} />
+          </button>
+        </div>
 
-function BalanceCard({ value, theme }: { value: string; theme: "light" | "dark" }) {
-  const M = getM(theme);
-  return (
-    <div style={{
-      borderRadius: 18, padding: "18px 20px",
-      background: `linear-gradient(135deg, ${M.balanceBg} 0%, #1A0E06 100%)`,
-      display: "flex", alignItems: "center", gap: 14,
-      boxShadow: "0 4px 20px rgba(20,10,4,0.4)",
-    }}>
-      <div style={{ width: 42, height: 42, borderRadius: 12, flexShrink: 0, backgroundColor: "rgba(255,255,255,0.10)", display: "flex", alignItems: "center", justifyContent: "center" }}>
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="rgba(245,238,228,0.9)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-          <rect x="2" y="7" width="20" height="14" rx="2"/>
-          <path d="M16 7V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v2"/>
-          <line x1="12" y1="12" x2="12" y2="15"/>
-        </svg>
-      </div>
-      <div style={{ flex: 1 }}>
-        <p style={{ fontSize: 11, color: "rgba(245,238,228,0.55)", marginBottom: 3, fontWeight: 500 }}>Saldo</p>
-        <p style={{ fontSize: 22, fontWeight: 700, color: M.balanceFg, fontVariantNumeric: "tabular-nums", lineHeight: 1.1 }}>{value}</p>
+        {summary.recent.length === 0 ? (
+          <div style={{ padding: "24px 0", textAlign: "center", backgroundColor: "var(--card)", borderRadius: 14, border: "1px solid var(--border)" }}>
+            <p style={{ fontSize: 13, color: "var(--muted)", margin: 0 }}>Belum ada transaksi.</p>
+          </div>
+        ) : (
+          <div style={{ backgroundColor: "var(--card)", borderRadius: 16, border: "1px solid var(--border)", padding: "0 14px", boxShadow: "var(--shadow-sm)" }}>
+            {summary.recent.slice(0, 5).map((tx, idx, arr) => (
+              <TxRow
+                key={tx.id}
+                tx={tx}
+                isLast={idx === arr.length - 1}
+                onEdit={onEdit}
+                onRemove={onRemove}
+              />
+            ))}
+          </div>
+        )}
       </div>
     </div>
   );
@@ -435,336 +874,670 @@ function BalanceCard({ value, theme }: { value: string; theme: "light" | "dark" 
 // TxRow
 // ─────────────────────────────────────────────────────────────────────────────
 
-function TxRow({ tx, onEdit, onRemove, theme }: {
-  tx: Transaction; onEdit: (tx: Transaction) => void; onRemove: (id: string) => void; theme: "light" | "dark";
+function TxRow({
+  tx,
+  isLast,
+  onEdit,
+  onRemove,
+}: {
+  tx: Transaction;
+  isLast?: boolean;
+  onEdit: (tx: Transaction) => void;
+  onRemove: (id: string) => void;
 }) {
-  const M = getM(theme);
   return (
-    <div style={{ display: "flex", alignItems: "center", gap: 10, padding: "11px 0", borderBottom: `1px solid ${M.border}` }}>
-      <CategoryBadge cat={tx.category} />
-      <div style={{ flex: 1, minWidth: 0 }}>
-        <p style={{ fontSize: 13, fontWeight: 600, color: M.text, lineHeight: 1.2, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{tx.note || tx.category}</p>
-        <p style={{ fontSize: 11, color: M.muted, marginTop: 1 }}>{fmtDate(tx.date)}</p>
+    <div
+      style={{
+        display: "flex",
+        alignItems: "center",
+        gap: 10,
+        padding: "11px 0",
+        borderBottom: isLast ? "none" : "1px solid var(--border)",
+      }}
+    >
+      <div
+        style={{
+          width: 36,
+          height: 36,
+          borderRadius: 10,
+          backgroundColor: "var(--surface)",
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "center",
+          flexShrink: 0,
+        }}
+      >
+        <CatIcon name={tx.category} size={17} />
       </div>
-      <span style={{ fontSize: 13, fontWeight: 700, fontVariantNumeric: "tabular-nums", flexShrink: 0, color: tx.type === "income" ? M.income : M.expense }}>
-        {tx.type === "income" ? "+" : "−"}{toRupiah(tx.amount)}
+      <div style={{ flex: 1, minWidth: 0 }}>
+        <p style={{ fontSize: 13, fontWeight: 600, color: "var(--text)", lineHeight: 1.25, margin: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+          {tx.category}
+        </p>
+        <p style={{ fontSize: 11, color: "var(--muted)", margin: "2px 0 0", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+          {tx.note ? `${tx.note} • ${fmtDate(tx.date)}` : fmtDate(tx.date)}
+        </p>
+      </div>
+      <span
+        style={{
+          fontSize: 13,
+          fontWeight: 700,
+          fontVariantNumeric: "tabular-nums",
+          flexShrink: 0,
+          color: tx.type === "income" ? "var(--income)" : "var(--expense)",
+        }}
+      >
+        {tx.type === "income" ? "+" : "-"} {toRupiah(tx.amount)}
       </span>
       <div style={{ display: "flex", gap: 4, flexShrink: 0 }}>
-        <button type="button" onClick={() => onEdit(tx)} style={{ fontSize: 11, padding: "4px 8px", borderRadius: 7, backgroundColor: M.surface, border: `1px solid ${M.border}`, color: M.text2, cursor: "pointer" }}>Edit</button>
-        <button type="button" onClick={() => onRemove(tx.id)} style={{ fontSize: 11, padding: "4px 8px", borderRadius: 7, backgroundColor: M.expenseBg, border: "none", color: M.expense, cursor: "pointer" }}>Hapus</button>
+        <button
+          type="button"
+          aria-label="Edit transaksi"
+          onClick={() => onEdit(tx)}
+          style={{
+            padding: 6,
+            borderRadius: 8,
+            backgroundColor: "var(--surface)",
+            border: "1px solid var(--border)",
+            color: "var(--text2)",
+            cursor: "pointer",
+            display: "flex",
+          }}
+        >
+          <Pencil style={{ width: 12, height: 12 }} />
+        </button>
+        <button
+          type="button"
+          aria-label="Hapus transaksi"
+          onClick={() => onRemove(tx.id)}
+          style={{
+            padding: 6,
+            borderRadius: 8,
+            backgroundColor: "var(--expense-bg)",
+            border: "none",
+            color: "var(--expense)",
+            cursor: "pointer",
+            display: "flex",
+          }}
+        >
+          <Trash2 style={{ width: 12, height: 12 }} />
+        </button>
       </div>
     </div>
   );
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// TambahTab
+// 2. CATAT TAB
 // ─────────────────────────────────────────────────────────────────────────────
 
-function TambahTab({ txType, setTxType, amount, setAmount, category, setCategory,
-  note, setNote, date, setDate, error, submit, editingId, onCancel, theme }: {
-  txType: TxType; setTxType: (t: TxType) => void;
-  amount: string; setAmount: (v: string) => void;
-  category: string; setCategory: (v: string) => void;
-  note: string; setNote: (v: string) => void;
-  date: string; setDate: (v: string) => void;
-  error: string; submit: (e: React.FormEvent) => void;
-  editingId: string | null; onCancel: () => void; theme: "light" | "dark";
+const QUICK_AMOUNTS = [
+  { label: "+10rb", value: 10_000 },
+  { label: "+20rb", value: 20_000 },
+  { label: "+50rb", value: 50_000 },
+  { label: "+100rb", value: 100_000 },
+];
+
+function CatatTab({
+  txType,
+  setTxType,
+  amount,
+  setAmount,
+  category,
+  setCategory,
+  note,
+  setNote,
+  date,
+  setDate,
+  error,
+  submit,
+  editingId,
+  onCancel,
+}: {
+  txType: TxType;
+  setTxType: (t: TxType) => void;
+  amount: string;
+  setAmount: (v: string) => void;
+  category: string;
+  setCategory: (v: string) => void;
+  note: string;
+  setNote: (v: string) => void;
+  date: string;
+  setDate: (v: string) => void;
+  error: string;
+  submit: (e: React.FormEvent) => void;
+  editingId: string | null;
+  onCancel: () => void;
 }) {
-  const M = getM(theme);
-  const inp: React.CSSProperties = {
-    width: "100%", outline: "none", boxSizing: "border-box",
-    backgroundColor: M.card, border: `1px solid ${M.border}`,
-    color: M.text, borderRadius: 14,
+  const numericAmount = Number(amount.replace(/[^\d]/g, "")) || 0;
+
+  const addQuick = (val: number) => {
+    setAmount(String(numericAmount + val));
   };
 
   return (
     <div>
       {/* Header */}
-      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "16px 16px 10px", backgroundColor: M.bg }}>
-        <button type="button" onClick={onCancel} style={{ width: 34, height: 34, borderRadius: 99, border: `1px solid ${M.border}`, backgroundColor: M.card, color: M.text2, display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer", boxShadow: M.shadow }}>
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
+      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "14px 16px 10px" }}>
+        <button
+          type="button"
+          aria-label="Kembali ke Beranda"
+          onClick={onCancel}
+          style={{
+            width: 34,
+            height: 34,
+            borderRadius: 99,
+            border: "1px solid var(--border)",
+            backgroundColor: "var(--card)",
+            color: "var(--text2)",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            cursor: "pointer",
+          }}
+        >
+          <ChevronLeft style={{ width: 16, height: 16 }} />
         </button>
-        <span style={{ fontSize: 16, fontWeight: 700, color: M.text }}>{editingId ? "Ubah Transaksi" : "Tambah Transaksi"}</span>
-        <div style={{ width: 34, height: 34, display: "flex", alignItems: "center", justifyContent: "center", color: M.muted }}>
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-            <rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/>
-            <line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/>
-          </svg>
-        </div>
+        <span style={{ fontSize: 16, fontWeight: 700, color: "var(--text)" }}>
+          {editingId ? "Ubah Transaksi" : "Catat Transaksi"}
+        </span>
+        <div style={{ width: 34 }} />
       </div>
 
-      <form onSubmit={submit} style={{ padding: "0 16px 24px", display: "flex", flexDirection: "column", gap: 12 }}>
-        {/* Type toggle */}
-        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
-          {(["income", "expense"] as TxType[]).map((t) => {
+      <form onSubmit={submit} style={{ padding: "0 16px 24px", display: "flex", flexDirection: "column", gap: 14 }}>
+        {/* Segmented pill toggle */}
+        <div
+          style={{
+            display: "grid",
+            gridTemplateColumns: "1fr 1fr",
+            gap: 4,
+            backgroundColor: "var(--surface)",
+            border: "1px solid var(--border)",
+            borderRadius: 99,
+            padding: 4,
+          }}
+        >
+          {(["expense", "income"] as TxType[]).map((t) => {
             const active = txType === t;
-            const isInc = t === "income";
             return (
-              <button key={t} type="button" onClick={() => setTxType(t)} style={{
-                borderRadius: 14, padding: "14px 12px", fontSize: 14, fontWeight: 600,
-                border: `1.5px solid ${active ? (isInc ? M.income : M.expense) : M.border}`,
-                cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", gap: 7,
-                backgroundColor: active ? (isInc ? M.incomeBg : M.expenseBg) : M.card,
-                color: active ? (isInc ? M.income : M.expense) : M.muted,
-                boxShadow: active ? M.shadow : "none",
-              }}>
-                {isInc
-                  ? <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="23 6 13.5 15.5 8.5 10.5 1 18"/><polyline points="17 6 23 6 23 12"/></svg>
-                  : <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="23 18 13.5 8.5 8.5 13.5 1 6"/><polyline points="17 18 23 18 23 12"/></svg>
-                }
-                {isInc ? "Pemasukan" : "Pengeluaran"}
+              <button
+                key={t}
+                type="button"
+                onClick={() => setTxType(t)}
+                style={{
+                  borderRadius: 99,
+                  padding: "9px 12px",
+                  fontSize: 13,
+                  fontWeight: 600,
+                  border: "none",
+                  cursor: "pointer",
+                  backgroundColor: active ? "var(--accent)" : "transparent",
+                  color: active ? "#fff" : "var(--text2)",
+                }}
+              >
+                {t === "expense" ? "Pengeluaran" : "Pemasukan"}
               </button>
             );
           })}
         </div>
 
-        {/* Amount */}
-        <div style={{ ...inp, padding: "14px 16px", display: "flex", alignItems: "center", gap: 8 }}>
-          <span style={{ fontSize: 20, color: M.muted, fontWeight: 600 }}>Rp</span>
-          <input type="text" inputMode="numeric" value={amount}
-            onChange={(e) => setAmount(e.target.value.replace(/[^\d]/g, ""))} placeholder="0"
-            style={{ flex: 1, border: "none", outline: "none", background: "transparent", fontSize: 26, fontWeight: 700, color: M.text, fontVariantNumeric: "tabular-nums" }} />
+        {/* Big centered amount input + quick chips */}
+        <div
+          style={{
+            backgroundColor: "var(--card)",
+            border: "1px solid var(--border)",
+            borderRadius: 18,
+            padding: "16px 14px",
+            boxShadow: "var(--shadow-sm)",
+            display: "flex",
+            flexDirection: "column",
+            alignItems: "center",
+            gap: 12,
+          }}
+        >
+          <div style={{ display: "flex", alignItems: "baseline", justifyContent: "center", gap: 6, width: "100%" }}>
+            <span style={{ fontSize: 22, fontWeight: 700, color: "var(--muted)" }}>Rp</span>
+            <input
+              aria-label="Nominal transaksi"
+              type="text"
+              inputMode="numeric"
+              value={numericAmount > 0 ? numericAmount.toLocaleString("id-ID") : ""}
+              onChange={(e) => setAmount(e.target.value.replace(/[^\d]/g, ""))}
+              placeholder="0"
+              style={{
+                width: 190,
+                border: "none",
+                outline: "none",
+                background: "transparent",
+                fontSize: 32,
+                fontWeight: 800,
+                color: "var(--text)",
+                textAlign: "center",
+                fontVariantNumeric: "tabular-nums",
+              }}
+            />
+          </div>
+
+          <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "center", gap: 6 }}>
+            {QUICK_AMOUNTS.map((item) => (
+              <button
+                key={item.label}
+                type="button"
+                onClick={() => addQuick(item.value)}
+                style={{
+                  borderRadius: 99,
+                  padding: "5px 11px",
+                  fontSize: 11,
+                  fontWeight: 600,
+                  backgroundColor: "var(--surface)",
+                  border: "1px solid var(--border)",
+                  color: "var(--text2)",
+                  cursor: "pointer",
+                }}
+              >
+                {item.label}
+              </button>
+            ))}
+            <button
+              type="button"
+              onClick={() => setAmount("")}
+              style={{
+                borderRadius: 99,
+                padding: "5px 11px",
+                fontSize: 11,
+                fontWeight: 600,
+                backgroundColor: "var(--surface)",
+                border: "1px solid var(--border)",
+                color: "var(--muted)",
+                cursor: "pointer",
+                display: "flex",
+                alignItems: "center",
+                gap: 4,
+              }}
+            >
+              <RotateCcw style={{ width: 10, height: 10 }} />
+              Reset
+            </button>
+          </div>
         </div>
 
-        {/* Category dropdown */}
-        <div style={{ position: "relative" }}>
-          <div style={{ position: "absolute", left: 14, top: "50%", transform: "translateY(-50%)", pointerEvents: "none", zIndex: 1 }}>
-            <div style={{ width: 26, height: 26, borderRadius: 8, backgroundColor: M.accentDim, display: "flex", alignItems: "center", justifyContent: "center" }}>
-              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke={M.accent} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/>
-              </svg>
-            </div>
-          </div>
-          <select value={category} onChange={(e) => setCategory(e.target.value)}
-            style={{ ...inp, padding: "14px 42px 14px 50px", fontSize: 14, appearance: "none", WebkitAppearance: "none" }}>
-            <option value="">Pilih Kategori</option>
-            {CATEGORIES[txType].map((c) => <option key={c} value={c}>{c}</option>)}
-          </select>
-          <div style={{ position: "absolute", right: 14, top: "50%", transform: "translateY(-50%)", pointerEvents: "none" }}>
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke={M.muted} strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+        {/* Category grid */}
+        <div>
+          <p style={{ fontSize: 13, fontWeight: 700, color: "var(--text)", margin: "0 0 10px" }}>
+            Kategori
+          </p>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 10 }}>
+            {CATEGORIES[txType].map((c) => {
+              const active = category === c;
+              return (
+                <button
+                  key={c}
+                  type="button"
+                  onClick={() => setCategory(c)}
+                  style={{
+                    display: "flex",
+                    flexDirection: "column",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    gap: 8,
+                    padding: "14px 8px 12px",
+                    borderRadius: 16,
+                    backgroundColor: active ? "var(--accent-dim)" : "var(--card)",
+                    border: `1.5px solid ${active ? "var(--accent)" : "var(--border)"}`,
+                    cursor: "pointer",
+                    boxShadow: "var(--shadow-sm)",
+                  }}
+                >
+                  <div
+                    style={{
+                      width: 36,
+                      height: 36,
+                      borderRadius: 10,
+                      backgroundColor: active ? "var(--card)" : "var(--surface)",
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "center",
+                    }}
+                  >
+                    <CatIcon name={c} size={18} color={active ? "var(--accent)" : CAT_COLORS[c]} />
+                  </div>
+                  <span style={{ fontSize: 11, color: active ? "var(--accent)" : "var(--text2)", fontWeight: 600 }}>
+                    {c}
+                  </span>
+                </button>
+              );
+            })}
           </div>
         </div>
 
         {/* Note */}
-        <div style={{ position: "relative" }}>
-          <div style={{ position: "absolute", left: 14, top: "50%", transform: "translateY(-50%)", pointerEvents: "none" }}>
-            <div style={{ width: 26, height: 26, borderRadius: 8, backgroundColor: M.iconBg, display: "flex", alignItems: "center", justifyContent: "center" }}>
-              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke={M.muted} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/>
-                <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/>
-              </svg>
-            </div>
-          </div>
-          <input type="text" value={note} onChange={(e) => setNote(e.target.value)} placeholder="Catatan (opsional)..."
-            style={{ ...inp, padding: "14px 16px 14px 50px", fontSize: 14 }} />
+        <div
+          style={{
+            backgroundColor: "var(--card)",
+            border: "1px solid var(--border)",
+            borderRadius: 14,
+            padding: "12px 14px",
+            display: "flex",
+            alignItems: "center",
+            gap: 10,
+          }}
+        >
+          <PenLine style={{ width: 15, height: 15, color: "var(--muted)", flexShrink: 0 }} />
+          <input
+            aria-label="Catatan transaksi"
+            type="text"
+            value={note}
+            onChange={(e) => setNote(e.target.value)}
+            placeholder="Catatan: Makan siang, ojek, dll..."
+            style={{
+              flex: 1,
+              border: "none",
+              outline: "none",
+              background: "transparent",
+              fontSize: 13,
+              color: "var(--text)",
+            }}
+          />
         </div>
 
         {/* Date */}
-        <div style={{ position: "relative" }}>
-          <div style={{ position: "absolute", left: 14, top: "50%", transform: "translateY(-50%)", pointerEvents: "none" }}>
-            <div style={{ width: 26, height: 26, borderRadius: 8, backgroundColor: M.iconBg, display: "flex", alignItems: "center", justifyContent: "center" }}>
-              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke={M.muted} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/>
-                <line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/>
-              </svg>
-            </div>
-          </div>
-          <input type="date" value={date} onChange={(e) => setDate(e.target.value)}
-            style={{ ...inp, padding: "14px 42px 14px 50px", fontSize: 14 }} />
-          <div style={{ position: "absolute", right: 14, top: "50%", transform: "translateY(-50%)", pointerEvents: "none" }}>
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke={M.muted} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-              <rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/>
-              <line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/>
-            </svg>
-          </div>
+        <div
+          style={{
+            backgroundColor: "var(--card)",
+            border: "1px solid var(--border)",
+            borderRadius: 14,
+            padding: "12px 14px",
+            display: "flex",
+            alignItems: "center",
+            gap: 10,
+          }}
+        >
+          <Calendar style={{ width: 15, height: 15, color: "var(--muted)", flexShrink: 0 }} />
+          <input
+            aria-label="Tanggal transaksi"
+            type="date"
+            value={date}
+            onChange={(e) => setDate(e.target.value)}
+            style={{
+              flex: 1,
+              border: "none",
+              outline: "none",
+              background: "transparent",
+              fontSize: 13,
+              color: "var(--text)",
+            }}
+          />
         </div>
 
-        {/* Submit */}
-        <button type="submit" style={{
-          borderRadius: 14, padding: "15px",
-          backgroundColor: M.accent, color: "#fff",
-          fontSize: 15, fontWeight: 700, border: "none", cursor: "pointer",
-          display: "flex", alignItems: "center", justifyContent: "center", gap: 8,
-          marginTop: 2, boxShadow: `0 4px 14px ${M.accentShadow}`,
-        }}>
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-            <line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/>
-          </svg>
+        {error && (
+          <p role="alert" style={{ fontSize: 12, color: "var(--expense)", textAlign: "center", margin: 0 }}>
+            {error}
+          </p>
+        )}
+
+        <button
+          type="submit"
+          style={{
+            borderRadius: 14,
+            padding: "15px",
+            backgroundColor: "var(--accent)",
+            color: "#fff",
+            fontSize: 15,
+            fontWeight: 700,
+            border: "none",
+            cursor: "pointer",
+            boxShadow: "0 4px 14px rgba(217, 107, 39, 0.35)",
+          }}
+        >
           {editingId ? "Simpan Perubahan" : "Simpan Transaksi"}
         </button>
-
-        {error && <p style={{ fontSize: 12, color: M.expense, textAlign: "center", margin: 0 }}>{error}</p>}
-
-        {/* Category quick-pick grid */}
-        <div style={{ marginTop: 6 }}>
-          <p style={{ fontSize: 13, fontWeight: 600, color: M.text, marginBottom: 12 }}>
-            Kategori {txType === "income" ? "Pemasukan" : "Pengeluaran"}
-          </p>
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 10 }}>
-            {CATEGORIES[txType].map((c) => (
-              <button key={c} type="button" onClick={() => setCategory(c)} style={{
-                display: "flex", flexDirection: "column", alignItems: "center", gap: 7,
-                padding: "14px 8px 10px", borderRadius: 14,
-                backgroundColor: category === c ? M.accentDim : M.card,
-                border: `1.5px solid ${category === c ? M.accent : M.border}`,
-                cursor: "pointer",
-                boxShadow: category === c ? `0 2px 8px ${M.accentShadow}` : M.shadow,
-              }}>
-                <CatIcon name={c} color={category === c ? M.accent : M.muted} />
-                <span style={{ fontSize: 11, color: category === c ? M.accent : M.text2, fontWeight: 600 }}>{c}</span>
-              </button>
-            ))}
-          </div>
-        </div>
       </form>
     </div>
   );
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// AnalisisTab
+// 3. ANALISIS & WAWASAN AI TAB
 // ─────────────────────────────────────────────────────────────────────────────
 
-function AnalisisTab({ theme, period, months, setPeriod, summary, transactions, onEdit, onRemove, archivedMonths, onArchive, onShowArchive }: {
-  theme: "light" | "dark"; period: string; months: MonthOption[];
-  setPeriod: (v: string) => void; summary: SummaryShape; transactions: Transaction[];
-  onEdit: (tx: Transaction) => void; onRemove: (id: string) => void;
-  archivedMonths: string[]; onArchive: (month: string) => void; onShowArchive: () => void;
+function AnalisisTab({
+  period,
+  months,
+  setPeriod,
+  summary,
+  transactions,
+  customBudget,
+  onEdit,
+  onRemove,
+  archivedMonths,
+  onArchive,
+  onShowArchive,
+}: {
+  period: string;
+  months: MonthOption[];
+  setPeriod: (v: string) => void;
+  summary: SummaryShape;
+  transactions: Transaction[];
+  customBudget: number;
+  onEdit: (tx: Transaction) => void;
+  onRemove: (id: string) => void;
+  archivedMonths: string[];
+  onArchive: (month: string) => void;
+  onShowArchive: () => void;
 }) {
-  const M = getM(theme);
-  const monthTxs = summary.monthTxs.slice().sort((a, b) => b.date.localeCompare(a.date));
+  const monthTxs = summary.monthTxs
+    .slice()
+    .sort((a, b) => b.date.localeCompare(a.date) || a.id.localeCompare(b.id));
+
+  const savingRate = summary.income > 0 ? Math.round((summary.balance / summary.income) * 100) : 0;
+  const isHealthy = summary.income > 0 && savingRate >= 20;
+  const isDeficit = summary.balance < 0;
+
+  const pacingBase = customBudget > 0 ? customBudget : summary.expense;
 
   return (
-    <div style={{ padding: "20px 16px" }}>
+    <div style={{ padding: "16px 16px 0" }}>
       {/* Header */}
-      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 16 }}>
-        <p style={{ fontSize: 16, fontWeight: 700, color: M.text }}>Analisis</p>
-        <div style={{ display: "flex", gap: 8 }}>
-          {archivedMonths.length > 0 && (
-            <button type="button" onClick={onShowArchive} style={{ fontSize: 12, padding: "7px 12px", borderRadius: 10, backgroundColor: M.surface, border: `1px solid ${M.border}`, color: M.text2, cursor: "pointer", fontWeight: 500, display: "flex", alignItems: "center", gap: 4 }}>
-              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="21 8 21 21 3 21 3 8"/><rect x="1" y="3" width="22" height="5"/><line x1="10" y1="12" x2="14" y2="12"/></svg>
-              Arsip
-            </button>
-          )}
-          <button type="button" onClick={() => onArchive(period)} style={{ fontSize: 12, padding: "7px 12px", borderRadius: 10, backgroundColor: M.expense, border: "none", color: "#fff", cursor: "pointer", fontWeight: 600 }}>
-            Reset Bulan
-          </button>
+      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, marginBottom: 12 }}>
+        <p style={{ fontSize: 16, fontWeight: 700, color: "var(--text)", margin: 0 }}>Analisis &amp; AI</p>
+        <select
+          aria-label="Pilih bulan analisis"
+          value={period}
+          onChange={(e) => setPeriod(e.target.value)}
+          style={{
+            borderRadius: 10,
+            padding: "6px 10px",
+            fontSize: 12,
+            outline: "none",
+            backgroundColor: "var(--card)",
+            border: "1px solid var(--border)",
+            color: "var(--text)",
+            fontWeight: 600,
+          }}
+        >
+          {months.map((m) => (
+            <option key={m.key} value={m.key}>{m.label}</option>
+          ))}
+        </select>
+      </div>
+
+      {/* Financial Health Status Banner */}
+      <div
+        style={{
+          backgroundColor: isDeficit ? "var(--expense-bg)" : isHealthy ? "var(--income-bg)" : "var(--accent-dim)",
+          border: "1px solid var(--border)",
+          borderRadius: 14,
+          padding: "11px 14px",
+          display: "flex",
+          alignItems: "center",
+          gap: 10,
+          marginBottom: 14,
+        }}
+      >
+        <Heart
+          style={{
+            width: 18,
+            height: 18,
+            color: isDeficit ? "var(--expense)" : isHealthy ? "var(--income)" : "var(--accent)",
+            flexShrink: 0,
+          }}
+        />
+        <div>
+          <div style={{ fontSize: 12, fontWeight: 700, color: "var(--text)" }}>Kondisi Keuangan</div>
+          <div style={{ fontSize: 11, color: "var(--text2)" }}>
+            {summary.income === 0
+              ? "Belum ada pemasukan bulan ini"
+              : isDeficit
+              ? `Defisit (${toRupiah(summary.balance)})`
+              : `${isHealthy ? "Sehat" : "Cukup Stabil"} (${savingRate}% Ditabung)`}
+          </div>
         </div>
       </div>
 
       <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
-        <ExpensesCategoryCard byCategory={summary.byCategory} totalExpense={summary.totalExpense} period={period} months={months} onPeriodChange={setPeriod} />
-        <DailyExpenseChart transactions={transactions} theme={theme} />
-        <AiAssistantCard income={summary.income} expense={summary.expense} balance={summary.balance} byCategory={summary.byCategory} transactions={transactions} period={period} />
+        {/* Category Donut */}
+        <ExpensesCategoryCard
+          byCategory={summary.byCategory}
+          totalExpense={summary.totalExpense}
+          period={period}
+          months={months}
+          onPeriodChange={setPeriod}
+        />
 
-        {/* History */}
+        {/* Pacing Anggaran Kategori */}
+        {summary.byCategory.length > 0 && (
+          <div
+            style={{
+              backgroundColor: "var(--card)",
+              border: "1px solid var(--border)",
+              borderRadius: 16,
+              padding: "16px 18px",
+              boxShadow: "var(--shadow-sm)",
+            }}
+          >
+            <div style={{ fontSize: 13, fontWeight: 700, color: "var(--text)", marginBottom: 12 }}>
+              Pacing Anggaran Kategori
+            </div>
+            <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+              {summary.byCategory.slice(0, 4).map(([name, spent]) => {
+                const pct = pacingBase > 0 ? Math.min(100, Math.round((spent / pacingBase) * 100)) : 0;
+                return (
+                  <div key={name} style={{ display: "flex", alignItems: "center", gap: 10 }}>
+                    <div
+                      style={{
+                        width: 32,
+                        height: 32,
+                        borderRadius: 9,
+                        backgroundColor: "var(--surface)",
+                        display: "flex",
+                        alignItems: "center",
+                        justifyContent: "center",
+                        flexShrink: 0,
+                      }}
+                    >
+                      <CatIcon name={name} size={15} />
+                    </div>
+                    <div style={{ flex: 1, minWidth: 0 }}>
+                      <div style={{ display: "flex", justifyContent: "space-between", fontSize: 12, marginBottom: 4 }}>
+                        <span style={{ fontWeight: 600, color: "var(--text)" }}>{name}</span>
+                        <span style={{ color: "var(--text2)", fontVariantNumeric: "tabular-nums" }}>
+                          <strong>{toShort(spent)}</strong> / {toShort(pacingBase)}
+                        </span>
+                      </div>
+                      <div style={{ height: 6, borderRadius: 99, backgroundColor: "var(--surface2)", overflow: "hidden" }}>
+                        <div
+                          style={{
+                            height: "100%",
+                            width: `${pct}%`,
+                            borderRadius: 99,
+                            backgroundColor: CAT_COLORS[name] ?? "var(--accent)",
+                          }}
+                        />
+                      </div>
+                    </div>
+                    <span style={{ fontSize: 11, fontWeight: 600, color: "var(--muted)", width: 32, textAlign: "right" }}>
+                      {pct}%
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
+        {/* AI Assistant */}
+        <AiAssistantCard
+          income={summary.income}
+          expense={summary.expense}
+          balance={summary.balance}
+          byCategory={summary.byCategory}
+          transactions={transactions}
+          period={period}
+        />
+
+        {/* Archive & Reset + History */}
         <div>
-          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 12 }}>
-            <span style={{ fontSize: 15, fontWeight: 700, color: M.text }}>Riwayat Transaksi</span>
-            <select value={period} onChange={(e) => setPeriod(e.target.value)} style={{ borderRadius: 10, padding: "4px 10px", fontSize: 11, outline: "none", backgroundColor: M.card, border: `1px solid ${M.border}`, color: M.text2 }}>
-              {months.map((m) => <option key={m.key} value={m.key}>{m.label}</option>)}
-            </select>
-          </div>
-          {monthTxs.length === 0 ? (
-            <p style={{ fontSize: 13, color: M.muted, textAlign: "center", padding: "28px 0" }}>Belum ada transaksi.</p>
-          ) : monthTxs.map((tx) => (
-            <TxRow key={tx.id} tx={tx} theme={theme} onEdit={onEdit} onRemove={onRemove} />
-          ))}
-        </div>
-      </div>
-    </div>
-  );
-}
-
-// ─────────────────────────────────────────────────────────────────────────────
-// MobileArchiveModal
-// ─────────────────────────────────────────────────────────────────────────────
-
-const MONTH_NAMES_M = ["Januari","Februari","Maret","April","Mei","Juni","Juli","Agustus","September","Oktober","November","Desember"];
-function fmtMonthM(ym: string) {
-  const [y, m] = ym.split("-");
-  return `${MONTH_NAMES_M[Number(m) - 1]} ${y}`;
-}
-
-function MobileArchiveModal({ archivedMonths, getArchivedTransactions, onClose, theme }: {
-  archivedMonths: string[];
-  getArchivedTransactions: (month: string) => Promise<Transaction[]>;
-  onClose: () => void;
-  theme: "light" | "dark";
-}) {
-  const M = getM(theme);
-  const [selectedMonth, setSelectedMonth] = useState<string | null>(null);
-  const [archivedTxs, setArchivedTxs]     = useState<Transaction[]>([]);
-  const [loadingTxs, setLoadingTxs]       = useState(false);
-
-  const selectMonth = async (month: string) => {
-    setSelectedMonth(month); setLoadingTxs(true);
-    const txs = await getArchivedTransactions(month);
-    setArchivedTxs(txs); setLoadingTxs(false);
-  };
-
-  const income  = archivedTxs.filter((t) => t.type === "income").reduce((a, b) => a + b.amount, 0);
-  const expense = archivedTxs.filter((t) => t.type === "expense").reduce((a, b) => a + b.amount, 0);
-
-  return (
-    <div style={{ position: "fixed", inset: 0, zIndex: 100, backgroundColor: M.bg, display: "flex", flexDirection: "column" }}>
-      {/* Header */}
-      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "16px 16px 12px", borderBottom: `1px solid ${M.border}`, backgroundColor: M.bg, flexShrink: 0 }}>
-        <button type="button" onClick={selectedMonth ? () => setSelectedMonth(null) : onClose} style={{ width: 34, height: 34, borderRadius: 99, border: `1px solid ${M.border}`, backgroundColor: M.card, color: M.text2, display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer" }}>
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
-        </button>
-        <span style={{ fontSize: 16, fontWeight: 700, color: M.text }}>
-          {selectedMonth ? fmtMonthM(selectedMonth) : "📦 Arsip Transaksi"}
-        </span>
-        <button type="button" onClick={onClose} style={{ width: 34, height: 34, borderRadius: 99, border: `1px solid ${M.border}`, backgroundColor: M.card, color: M.text2, display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer", fontSize: 18 }}>×</button>
-      </div>
-
-      {/* Content */}
-      <div style={{ flex: 1, overflowY: "auto" }}>
-        {!selectedMonth ? (
-          <div style={{ padding: "12px 0" }}>
-            {archivedMonths.map((m) => (
-              <button key={m} type="button" onClick={() => selectMonth(m)} style={{ width: "100%", textAlign: "left", padding: "16px 20px", fontSize: 14, fontWeight: 600, color: M.text, backgroundColor: "transparent", border: "none", borderBottom: `1px solid ${M.border}`, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-                <span>{fmtMonthM(m)}</span>
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke={M.muted} strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 10, gap: 8 }}>
+            <span style={{ fontSize: 14, fontWeight: 700, color: "var(--text)" }}>Riwayat Bulan Ini</span>
+            <div style={{ display: "flex", gap: 6 }}>
+              {archivedMonths.length > 0 && (
+                <button
+                  type="button"
+                  onClick={onShowArchive}
+                  style={{
+                    fontSize: 11,
+                    padding: "6px 10px",
+                    borderRadius: 8,
+                    backgroundColor: "var(--surface)",
+                    border: "1px solid var(--border)",
+                    color: "var(--text2)",
+                    cursor: "pointer",
+                    fontWeight: 600,
+                    display: "flex",
+                    alignItems: "center",
+                    gap: 4,
+                  }}
+                >
+                  <Archive style={{ width: 12, height: 12 }} />
+                  Arsip
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => onArchive(period)}
+                style={{
+                  fontSize: 11,
+                  padding: "6px 10px",
+                  borderRadius: 8,
+                  backgroundColor: "var(--expense)",
+                  border: "none",
+                  color: "#fff",
+                  cursor: "pointer",
+                  fontWeight: 600,
+                }}
+              >
+                Reset Bulan
               </button>
-            ))}
+            </div>
           </div>
-        ) : loadingTxs ? (
-          <div style={{ display: "flex", alignItems: "center", justifyContent: "center", padding: 48 }}>
-            <p style={{ fontSize: 13, color: M.muted }}>Memuat...</p>
-          </div>
-        ) : (
-          <>
-            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 10, padding: "14px 16px 12px", borderBottom: `1px solid ${M.border}` }}>
-              {[
-                { label: "Pemasukan", value: toRupiah(income), color: M.income },
-                { label: "Pengeluaran", value: toRupiah(expense), color: M.expense },
-                { label: "Saldo", value: toRupiah(income - expense), color: M.text },
-              ].map(({ label, value, color }) => (
-                <div key={label} style={{ backgroundColor: M.surface, borderRadius: 10, padding: "10px 12px" }}>
-                  <p style={{ fontSize: 10, color: M.muted, marginBottom: 3 }}>{label}</p>
-                  <p style={{ fontSize: 13, fontWeight: 700, color }}>{value}</p>
-                </div>
+
+          {monthTxs.length === 0 ? (
+            <div style={{ padding: "24px 0", textAlign: "center", backgroundColor: "var(--card)", borderRadius: 14, border: "1px solid var(--border)" }}>
+              <p style={{ fontSize: 13, color: "var(--muted)", margin: 0 }}>Belum ada transaksi bulan ini.</p>
+            </div>
+          ) : (
+            <div style={{ backgroundColor: "var(--card)", borderRadius: 16, border: "1px solid var(--border)", padding: "0 14px", boxShadow: "var(--shadow-sm)" }}>
+              {monthTxs.map((tx, idx) => (
+                <TxRow
+                  key={tx.id}
+                  tx={tx}
+                  isLast={idx === monthTxs.length - 1}
+                  onEdit={onEdit}
+                  onRemove={onRemove}
+                />
               ))}
             </div>
-            {archivedTxs.length === 0 ? (
-              <p style={{ fontSize: 13, color: M.muted, textAlign: "center", padding: "28px 0" }}>Tidak ada transaksi.</p>
-            ) : archivedTxs.map((tx) => (
-              <div key={tx.id} style={{ display: "flex", alignItems: "center", gap: 10, padding: "12px 16px", borderBottom: `1px solid ${M.border}` }}>
-                <CategoryBadge cat={tx.category} />
-                <div style={{ flex: 1, minWidth: 0 }}>
-                  <p style={{ fontSize: 13, fontWeight: 600, color: M.text, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{tx.note || tx.category}</p>
-                  <p style={{ fontSize: 11, color: M.muted }}>{fmtDate(tx.date)}</p>
-                </div>
-                <span style={{ fontSize: 13, fontWeight: 700, flexShrink: 0, color: tx.type === "income" ? M.income : M.expense }}>
-                  {tx.type === "income" ? "+" : "−"}{toRupiah(tx.amount)}
-                </span>
-              </div>
-            ))}
-          </>
-        )}
+          )}
+        </div>
       </div>
     </div>
   );

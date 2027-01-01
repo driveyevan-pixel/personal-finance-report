@@ -1,10 +1,9 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState, useSyncExternalStore } from "react";
 import type { Transaction } from "./useMonthlySummary";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
-/** "month" kept in type for forward-compat but not shown in UI range pills */
-export type ChartRange = "7d" | "30d" | "custom";
+export type ChartRange = "7d" | "30d" | "month" | "custom";
 
 export interface DailyPoint {
   date: string;        // "YYYY-MM-DD"
@@ -32,8 +31,8 @@ export interface DailyChartResult {
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
 const MONTHS_SHORT = [
-  "Jan","Feb","Mar","Apr","Mei","Jun",
-  "Jul","Ags","Sep","Okt","Nov","Des",
+  "Jan", "Feb", "Mar", "Apr", "Mei", "Jun",
+  "Jul", "Ags", "Sep", "Okt", "Nov", "Des",
 ];
 
 function shortLabel(iso: string): string {
@@ -62,7 +61,7 @@ function addDays(iso: string, n: number): string {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
 }
 
-/** All dates from `from` to `to` inclusive, capped at 366 days to prevent hangs */
+/** All dates from `from` to `to` inclusive, capped at 366 days */
 function dateRange(from: string, to: string): string[] {
   if (!from || !to || from > to) return [];
   const out: string[] = [];
@@ -96,28 +95,37 @@ function buildPoints(txs: Transaction[], from: string, to: string): DailyPoint[]
   }));
 }
 
+function sumExpensesInRange(txs: Transaction[], from: string, to: string): number {
+  let total = 0;
+  for (const tx of txs) {
+    if (tx.type === "expense" && tx.date >= from && tx.date <= to) {
+      total += tx.amount;
+    }
+  }
+  return total;
+}
+
+const noopSubscribe = () => () => {};
+
 // ─── Hook ─────────────────────────────────────────────────────────────────────
 
 export function useDailyExpenseChart(transactions: Transaction[]): DailyChartResult {
   const [range, setRange] = useState<ChartRange>("7d");
+  const todayStr = useSyncExternalStore(noopSubscribe, localToday, () => "");
 
-  const [customFrom, setCustomFrom] = useState("");
-  const [customTo, setCustomTo]     = useState("");
-  const [todayStr, setTodayStr]     = useState("");
+  const [customFromOverride, setCustomFrom] = useState<string | null>(null);
+  const [customToOverride, setCustomTo] = useState<string | null>(null);
 
-  /* eslint-disable react-hooks/set-state-in-effect */
-  useEffect(() => {
-    const tod = localToday();
-    setTodayStr(tod);
-    setCustomFrom(addDays(tod, -6));
-    setCustomTo(tod);
-  }, []);
-  /* eslint-enable react-hooks/set-state-in-effect */
+  const customFrom = customFromOverride ?? (todayStr ? addDays(todayStr, -6) : "");
+  const customTo = customToOverride ?? todayStr;
 
   const { fromDate, toDate } = useMemo(() => {
     if (!todayStr) return { fromDate: "", toDate: "" };
-    if (range === "7d")  return { fromDate: addDays(todayStr, -6),  toDate: todayStr };
+    if (range === "7d") return { fromDate: addDays(todayStr, -6), toDate: todayStr };
     if (range === "30d") return { fromDate: addDays(todayStr, -29), toDate: todayStr };
+    if (range === "month") {
+      return { fromDate: `${todayStr.slice(0, 7)}-01`, toDate: todayStr };
+    }
     if (!customFrom || !customTo) return { fromDate: "", toDate: "" };
     const [a, b] = customFrom <= customTo
       ? [customFrom, customTo]
@@ -139,9 +147,9 @@ export function useDailyExpenseChart(transactions: Transaction[]): DailyChartRes
     if (!fromDate || !toDate) return 0;
     const len = dateRange(fromDate, toDate).length;
     if (len === 0) return 0;
-    const prevTo   = addDays(fromDate, -1);
+    const prevTo = addDays(fromDate, -1);
     const prevFrom = addDays(prevTo, -(len - 1));
-    return buildPoints(transactions, prevFrom, prevTo).reduce((s, p) => s + p.expense, 0);
+    return sumExpensesInRange(transactions, prevFrom, prevTo);
   }, [transactions, fromDate, toDate]);
 
   const diffPct = useMemo(() => {

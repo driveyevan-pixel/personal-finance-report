@@ -2,9 +2,10 @@
 
 import {
   createContext,
+  useCallback,
   useContext,
   useEffect,
-  useState,
+  useSyncExternalStore,
   type ReactNode,
 } from "react";
 
@@ -17,26 +18,13 @@ interface ThemeContextValue {
 }
 
 const ThemeContext = createContext<ThemeContextValue | null>(null);
+const listeners = new Set<() => void>();
 
 function isTheme(value: string | null): value is Theme {
   return value === "light" || value === "dark";
 }
 
-function applyTheme(next: Theme) {
-  if (typeof document === "undefined") return;
-  if (next === "dark") {
-    document.documentElement.classList.add("dark");
-  } else {
-    document.documentElement.classList.remove("dark");
-  }
-  try {
-    localStorage.setItem("theme", next);
-  } catch {
-    // ignore
-  }
-}
-
-function readStoredTheme(): Theme {
+function readTheme(): Theme {
   if (typeof window === "undefined") return "light";
   try {
     const stored = localStorage.getItem("theme");
@@ -49,37 +37,51 @@ function readStoredTheme(): Theme {
   }
 }
 
+function applyTheme(next: Theme) {
+  if (typeof document === "undefined") return;
+  if (next === "dark") {
+    document.documentElement.classList.add("dark");
+  } else {
+    document.documentElement.classList.remove("dark");
+  }
+  try {
+    localStorage.setItem("theme", next);
+  } catch {
+    // ignore storage errors
+  }
+}
+
+function subscribe(cb: () => void) {
+  listeners.add(cb);
+  const onStorage = (e: StorageEvent) => {
+    if (e.key === "theme") cb();
+  };
+  window.addEventListener("storage", onStorage);
+  return () => {
+    listeners.delete(cb);
+    window.removeEventListener("storage", onStorage);
+  };
+}
+
 export function ThemeProvider({ children }: { children: ReactNode }) {
-  // Start with "light" on server, correct value is applied after mount via effect
-  const [theme, setThemeState] = useState<Theme>("light");
-  const [mounted, setMounted] = useState(false);
+  const theme = useSyncExternalStore<Theme>(
+    subscribe,
+    readTheme,
+    () => "light",
+  );
 
-  // Single effect: read storage, sync DOM, mark mounted
-  /* eslint-disable react-hooks/set-state-in-effect */
   useEffect(() => {
-    const stored = readStoredTheme();
-    applyTheme(stored);
-    setThemeState(stored);
-    setMounted(true);
-  }, []);
-  /* eslint-enable react-hooks/set-state-in-effect */
+    applyTheme(theme);
+  }, [theme]);
 
-  function setTheme(next: Theme) {
+  const setTheme = useCallback((next: Theme) => {
     applyTheme(next);
-    setThemeState(next);
-  }
+    listeners.forEach((cb) => cb());
+  }, []);
 
-  function toggleTheme() {
-    setTheme(theme === "light" ? "dark" : "light");
-  }
-
-  if (!mounted) {
-    return (
-      <ThemeContext.Provider value={{ theme: "light", setTheme, toggleTheme }}>
-        <div style={{ visibility: "hidden" }}>{children}</div>
-      </ThemeContext.Provider>
-    );
-  }
+  const toggleTheme = useCallback(() => {
+    setTheme(readTheme() === "light" ? "dark" : "light");
+  }, [setTheme]);
 
   return (
     <ThemeContext.Provider value={{ theme, setTheme, toggleTheme }}>
