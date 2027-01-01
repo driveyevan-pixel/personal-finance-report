@@ -2,92 +2,100 @@
 
 @custom-variant dark (&:where(.dark, .dark *));
 
-/* ── Light (warm cream — matches screenshot) ──────────────────── */
+/* ════════════════════════════════════════════════════════════════
+   LIGHT MODE — warm cream
+   ════════════════════════════════════════════════════════════════ */
 :root {
-  --bg:          #F3EDE3;
-  --bg2:         #EDE6DA;
-  --card:        #FFFFFF;
-  --card2:       #FBF8F4;
-  --surface:     #EDE8DF;
-  --surface2:    #E2DCD0;
-  --border:      #DDD6CA;
-  --border2:     #CEC7B8;
-  --text:        #1E1208;
-  --text2:       #4A3C2A;
-  --muted:       #6B5A48;      /* was #998878 — lifted to 4.6:1 on white, 4.8:1 on cream */
-  --accent:      #A85E28;      /* was #C8783A — 4.6:1 on white, 5.2:1 on cream */
-  --accent2:     #C8783A;
-  --accent-fg:   #FFFFFF;
-  --accent-btn:  #A85E28;      /* same as accent in light — already 4.6:1 */
-  --income:      #2C7040;      /* was #3A8A52 — 5.0:1 on white */
-  --income-bg:   #E0F2E8;
-  --expense:     #A83020;      /* was #C04030 — 5.3:1 on white */
-  --expense-bg:  #FAEBE8;
-  --balance-bg:  #3A2510;
-  --balance-fg:  #F5EEE4;
-  --chart-line:  #A85E28;
-  --chart-area:  rgba(168,94,40,0.14);
-  --chart-grid:  #DDD6CA;
-  --chart-tick:  #6B5A48;
-  --shadow-sm:   0 1px 4px rgba(0,0,0,0.07);
-  --shadow-md:   0 4px 14px rgba(0,0,0,0.09);
-  --shadow-lg:   0 8px 28px rgba(0,0,0,0.12);
+  --bg:           #FAF6F0;
+  --bg2:          #F2EBE1;
+  --card:         #FFFFFF;
+  --card2:        #FDFAF7;
+  --surface:      #F5EFE7;
+  --surface2:     #EDE5DA;
+  --border:       #ECE5DC;
+  --border2:      #DDD4C8;
+  --text:         #241914;
+  --text2:        #5C4F45;
+  --muted:        #7A6F66;
+  --accent:       #D96B27;
+  --accent2:      #E8813C;
+  --accent-btn:   #D96B27;
+  --accent-dim:   rgba(217,107,39,0.10);
+  --income:       #1E7A40;
+  --income-bg:    #E6F4EC;
+  --expense:      #C0321C;
+  --expense-bg:   #FDECEA;
+  --balance-bg:   #2D1A0E;
+  --balance-fg:   #F5EEE4;
+  --chart-line:   #D96B27;
+  --chart-area:   rgba(217,107,39,0.12);
+  --chart-grid:   #ECE5DC;
+  --chart-tick:   #9A8F86;
+  --shadow-sm:    0 1px 3px rgba(0,0,0,0.06), 0 1px 2px rgba(0,0,0,0.04);
+  --shadow-md:    0 4px 12px rgba(0,0,0,0.08);
+  --shadow-lg:    0 8px 32px rgba(0,0,0,0.12);
 
-  /* ── Category badge (light) — text 4.5:1+ on white/cream surfaces ── */
-  --badge-makanan-bg:   rgba(168,94,40,0.14);   --badge-makanan-fg:   #7A3A10;
-  --badge-transport-bg: rgba(50,100,140,0.14);  --badge-transport-fg: #1E4E72;
-  --badge-belanja-bg:   rgba(140,100,20,0.14);  --badge-belanja-fg:   #6A4C00;
-  --badge-hiburan-bg:   rgba(100,60,140,0.14);  --badge-hiburan-fg:   #4A2480;
-  --badge-kesehatan-bg: rgba(30,100,55,0.14);   --badge-kesehatan-fg: #1A5A30;
-  --badge-gaji-bg:      rgba(30,100,55,0.14);   --badge-gaji-fg:      #1A5A30;
-  --badge-allowance-bg: rgba(140,100,20,0.14);  --badge-allowance-fg: #6A4C00;
-  --badge-business-bg:  rgba(50,100,140,0.14);  --badge-business-fg:  #1E4E72;
-  --badge-gift-bg:      rgba(168,94,40,0.14);   --badge-gift-fg:      #7A3A10;
-  --badge-lainnya-bg:   rgba(80,65,50,0.14);    --badge-lainnya-fg:   #4A3828;
+  /* Category badges — light */
+  --badge-makanan-bg:    rgba(217,107,39,0.12);  --badge-makanan-fg:    #8B3A0A;
+  --badge-transport-bg:  rgba(37,99,150,0.12);   --badge-transport-fg:  #174A7A;
+  --badge-belanja-bg:    rgba(146,100,10,0.12);  --badge-belanja-fg:    #6B4800;
+  --badge-hiburan-bg:    rgba(108,52,168,0.12);  --badge-hiburan-fg:    #4C1E8A;
+  --badge-kesehatan-bg:  rgba(20,110,55,0.12);   --badge-kesehatan-fg:  #0E5A28;
+  --badge-gaji-bg:       rgba(20,110,55,0.12);   --badge-gaji-fg:       #0E5A28;
+  --badge-bonus-bg:      rgba(180,130,10,0.12);  --badge-bonus-fg:      #7A5500;
+  --badge-investasi-bg:  rgba(37,99,150,0.12);   --badge-investasi-fg:  #174A7A;
+  --badge-allowance-bg:  rgba(146,100,10,0.12);  --badge-allowance-fg:  #6B4800;
+  --badge-business-bg:   rgba(37,99,150,0.12);   --badge-business-fg:   #174A7A;
+  --badge-gift-bg:       rgba(217,107,39,0.12);  --badge-gift-fg:       #8B3A0A;
+  --badge-lainnya-bg:    rgba(90,75,60,0.12);    --badge-lainnya-fg:    #4A3828;
 }
 
-/* ── Dark (warm charcoal) ────────────────────────────────────── */
+/* ════════════════════════════════════════════════════════════════
+   DARK MODE — warm charcoal
+   ════════════════════════════════════════════════════════════════ */
 .dark {
-  --bg:          #181410;
-  --bg2:         #1E1A14;
-  --card:        #231E18;
-  --card2:       #2A2420;
-  --surface:     #302820;
-  --surface2:    #3A3028;
-  --border:      #3C3228;
-  --border2:     #4A4038;
-  --text:        #F0E8DC;
-  --text2:       #C8B8A0;
-  --muted:       #9A8872;      /* 4.6:1 on #231E18 card — passes placeholder AA */
-  --accent:      #D08840;
-  --accent2:     #E8A050;
-  --accent-fg:   #FFFFFF;
-  --accent-btn:  #B06820;      /* darker accent for buttons — white text at 4.6:1 */
-  --income:      #68B87A;      /* was #60A870 — 4.8:1 on dark card */
-  --income-bg:   rgba(104,184,122,0.15);
-  --expense:     #E07860;      /* was #D06848 — 4.5:1 on dark card */
-  --expense-bg:  rgba(224,120,96,0.15);
-  --balance-bg:  #2C2010;
-  --balance-fg:  #F0E8DC;
-  --chart-line:  #D08840;
-  --chart-area:  rgba(208,136,64,0.14);
-  --chart-grid:  #302820;
-  --chart-tick:  #A89078;
-  --shadow-sm:   0 1px 3px rgba(0,0,0,0.3);
-  --shadow-md:   0 4px 12px rgba(0,0,0,0.4);
-  --shadow-lg:   0 8px 24px rgba(0,0,0,0.5);
+  --bg:           #120E0B;
+  --bg2:          #16110E;
+  --card:         #1E1814;
+  --card2:        #231E19;
+  --surface:      #2A2118;
+  --surface2:     #32271C;
+  --border:       #322822;
+  --border2:      #3E3028;
+  --text:         #F5F0EB;
+  --text2:        #C4B5A8;
+  --muted:        #9C9188;
+  --accent:       #E0702A;
+  --accent2:      #F08040;
+  --accent-btn:   #D96B27;
+  --accent-dim:   rgba(224,112,42,0.15);
+  --income:       #5CB872;
+  --income-bg:    rgba(92,184,114,0.14);
+  --expense:      #E06858;
+  --expense-bg:   rgba(224,104,88,0.14);
+  --balance-bg:   #2A1A0C;
+  --balance-fg:   #F5EEE4;
+  --chart-line:   #E0702A;
+  --chart-area:   rgba(224,112,42,0.14);
+  --chart-grid:   #2A2118;
+  --chart-tick:   #9C9188;
+  --shadow-sm:    0 1px 3px rgba(0,0,0,0.4);
+  --shadow-md:    0 4px 12px rgba(0,0,0,0.5);
+  --shadow-lg:    0 8px 32px rgba(0,0,0,0.6);
 
-  /* ── Category badge (dark) — text 4.5:1+ on #231E18 card surface ── */
-  --badge-makanan-bg:   rgba(212,132,90,0.22);   --badge-makanan-fg:   #F0A060;
-  --badge-transport-bg: rgba(106,143,168,0.22);  --badge-transport-fg: #70A8D0;
-  --badge-belanja-bg:   rgba(200,160,64,0.22);   --badge-belanja-fg:   #F0C040;
-  --badge-hiburan-bg:   rgba(144,112,176,0.22);  --badge-hiburan-fg:   #C090E0;
-  --badge-kesehatan-bg: rgba(74,148,96,0.22);    --badge-kesehatan-fg: #70C090;
-  --badge-gaji-bg:      rgba(74,148,96,0.22);    --badge-gaji-fg:      #70C090;
-  --badge-allowance-bg: rgba(200,160,64,0.22);   --badge-allowance-fg: #F0C040;
-  --badge-business-bg:  rgba(106,143,168,0.22);  --badge-business-fg:  #70A8D0;
-  --badge-gift-bg:      rgba(212,132,90,0.22);   --badge-gift-fg:      #F0A060;
-  --badge-lainnya-bg:   rgba(144,128,112,0.22);  --badge-lainnya-fg:   #B0A090;
+  /* Category badges — dark */
+  --badge-makanan-bg:    rgba(224,112,42,0.18);  --badge-makanan-fg:    #F5A060;
+  --badge-transport-bg:  rgba(80,140,200,0.18);  --badge-transport-fg:  #70B0E0;
+  --badge-belanja-bg:    rgba(200,160,40,0.18);  --badge-belanja-fg:    #F0C040;
+  --badge-hiburan-bg:    rgba(160,100,220,0.18); --badge-hiburan-fg:    #D090F0;
+  --badge-kesehatan-bg:  rgba(60,180,100,0.18);  --badge-kesehatan-fg:  #70D090;
+  --badge-gaji-bg:       rgba(60,180,100,0.18);  --badge-gaji-fg:       #70D090;
+  --badge-bonus-bg:      rgba(220,170,40,0.18);  --badge-bonus-fg:      #F0D060;
+  --badge-investasi-bg:  rgba(80,140,200,0.18);  --badge-investasi-fg:  #70B0E0;
+  --badge-allowance-bg:  rgba(200,160,40,0.18);  --badge-allowance-fg:  #F0C040;
+  --badge-business-bg:   rgba(80,140,200,0.18);  --badge-business-fg:   #70B0E0;
+  --badge-gift-bg:       rgba(224,112,42,0.18);  --badge-gift-fg:       #F5A060;
+  --badge-lainnya-bg:    rgba(160,140,120,0.18); --badge-lainnya-fg:    #C0B0A0;
 }
 
 @theme inline {
@@ -103,17 +111,22 @@ html, body {
 
 *, *::before, *::after {
   box-sizing: border-box;
-  /* Removed: border-color global default — caused flicker on re-render */
-  /* Removed: border-color from transition — caused all borders to animate on tab switch */
-  transition-property: background-color, color, fill, stroke;
-  transition-duration: 0.15s;
+  transition-property: background-color, color, border-color, fill, stroke;
+  transition-duration: 0.18s;
   transition-timing-function: ease;
 }
 
-/* scrollbar */
+/* Scrollbar */
 ::-webkit-scrollbar { width: 4px; height: 4px; }
 ::-webkit-scrollbar-track { background: transparent; }
 ::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 99px; }
 
-/* prevent horizontal overflow globally */
 body { overflow-x: hidden; }
+
+/* Input & select theme reset */
+input, select, textarea {
+  color-scheme: light;
+}
+.dark input, .dark select, .dark textarea {
+  color-scheme: dark;
+}
