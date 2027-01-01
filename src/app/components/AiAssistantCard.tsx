@@ -17,6 +17,7 @@ interface FinancialContext {
 }
 
 interface Message {
+  id: string;
   role: "user" | "assistant";
   text: string;
 }
@@ -134,36 +135,27 @@ export function AiAssistantCard({
     if (!q || loading) return;
 
     setInput("");
-    setMessages((prev) => [...prev, { role: "user", text: q }]);
+    setMessages((prev) => [...prev, { id: crypto.randomUUID(), role: "user", text: q }]);
     setLoading(true);
 
     // ── OpenAI integration hook ──────────────────────────────────────────────
-    // To use a real LLM: set NEXT_PUBLIC_OPENAI_KEY in your .env.local,
-    // then replace the timeout below with an actual API call, e.g.:
+    // To use a real LLM, create a Next.js API route at /api/chat and call it
+    // from here. NEVER use NEXT_PUBLIC_OPENAI_KEY — that exposes the key in
+    // the browser bundle. Use a server-side env var (OPENAI_KEY) in the route:
     //
-    // const res = await fetch("https://api.openai.com/v1/chat/completions", {
+    // const res = await fetch("/api/chat", {
     //   method: "POST",
-    //   headers: {
-    //     "Content-Type": "application/json",
-    //     Authorization: `Bearer ${process.env.NEXT_PUBLIC_OPENAI_KEY}`,
-    //   },
-    //   body: JSON.stringify({
-    //     model: "gpt-4o-mini",
-    //     messages: [
-    //       { role: "system", content: `Kamu asisten keuangan KeuanganKu. Data bulan ${period}: pemasukan ${income}, pengeluaran ${expense}, saldo ${balance}.` },
-    //       ...messages.map((m) => ({ role: m.role, content: m.text })),
-    //       { role: "user", content: q },
-    //     ],
-    //   }),
+    //   headers: { "Content-Type": "application/json" },
+    //   body: JSON.stringify({ messages: [...messages, { role: "user", content: q }], period, income, expense, balance }),
     // });
     // const data = await res.json();
-    // const answer = data.choices?.[0]?.message?.content ?? "Maaf, tidak ada respons.";
+    // const answer = data.answer ?? "Maaf, tidak ada respons.";
     // ────────────────────────────────────────────────────────────────────────
 
     await new Promise((r) => setTimeout(r, 500));
     const answer = localAnswer(q, { income, expense, balance, byCategory, transactions, period });
 
-    setMessages((prev) => [...prev, { role: "assistant", text: answer }]);
+    setMessages((prev) => [...prev, { id: crypto.randomUUID(), role: "assistant", text: answer }]);
     setLoading(false);
     setTimeout(() => messagesEndRef.current?.scrollIntoView({ behavior: "smooth" }), 50);
   }
@@ -282,9 +274,9 @@ export function AiAssistantCard({
               paddingRight: 2,
             }}
           >
-            {messages.map((msg, i) => (
+            {messages.map((msg) => (
               <div
-                key={i}
+                key={msg.id}
                 style={{
                   display: "flex",
                   justifyContent: msg.role === "user" ? "flex-end" : "flex-start",

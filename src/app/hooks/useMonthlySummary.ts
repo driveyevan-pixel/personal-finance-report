@@ -11,7 +11,8 @@ export interface Transaction {
   date: string;
 }
 
-const monthKey = (iso: string) => iso.slice(0, 7);
+/** Shared month key — also used in Dashboard and MobileDashboard */
+export const monthKey = (iso: string) => iso.slice(0, 7);
 
 const MONTHS = [
   "Jan", "Feb", "Mar", "Apr", "Mei", "Jun",
@@ -24,6 +25,7 @@ export function fmtDate(iso: string) {
   const m = Number(parts[1]);
   const d = Number(parts[2]);
   if (!Number.isFinite(m) || m < 1 || m > 12) return iso;
+  if (!Number.isFinite(d) || d < 1 || d > 31) return iso;
   return `${d} ${MONTHS[m - 1]}`;
 }
 
@@ -106,7 +108,6 @@ export function useMonthlySummary(transactions: Transaction[], period: string) {
     [byCategory],
   );
 
-  // Fixed: was comparing b.id to b.id (tiebreaker had no effect)
   const recent = useMemo(
     () =>
       [...transactions]
@@ -116,42 +117,6 @@ export function useMonthlySummary(transactions: Transaction[], period: string) {
         .slice(0, 8),
     [transactions],
   );
-
-  const insights = useMemo(() => {
-    if (transactions.length === 0) return [];
-    const list: { kind: "flame" | "trend"; text: string }[] = [];
-
-    if (prevExpense > 0 && expense > prevExpense * 1.2) {
-      list.push({
-        kind: "flame",
-        text: `Pengeluaran bulan ini ${(((expense - prevExpense) / prevExpense) * 100).toFixed(0)}% lebih tinggi dari bulan lalu.`,
-      });
-    }
-
-    if (byCategory.length > 0 && totalExpense > 0) {
-      const top = byCategory[0];
-      list.push({
-        kind: "flame",
-        text: `Kategori terbesar bulan ini: ${top[0]} (${toRupiah(top[1])}).`,
-      });
-    }
-
-    if (prevIncome > 0 && income > prevIncome * 1.5) {
-      list.push({
-        kind: "trend",
-        text: `Pemasukan naik ${(((income - prevIncome) / prevIncome) * 100).toFixed(0)}% dibanding bulan lalu.`,
-      });
-    }
-
-    if (list.length === 0) {
-      list.push({
-        kind: "flame",
-        text: "Data belum cukup untuk insight. Tambah transaksi dari bulan sebelumnya.",
-      });
-    }
-
-    return list.slice(0, 3);
-  }, [transactions, expense, prevExpense, income, prevIncome, byCategory, totalExpense]);
 
   return {
     monthTxs,
@@ -164,6 +129,5 @@ export function useMonthlySummary(transactions: Transaction[], period: string) {
     byCategory,
     totalExpense,
     recent,
-    insights,
   };
 }

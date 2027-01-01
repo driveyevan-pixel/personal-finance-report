@@ -22,6 +22,7 @@ import {
   fmtDate,
   toRupiah,
   useMonthlySummary,
+  monthKey,
   type Transaction,
   type TxType,
 } from "../hooks/useMonthlySummary";
@@ -29,20 +30,19 @@ import { useTransactions } from "../hooks/useTransactions";
 import type { TransactionInput } from "../hooks/useTransactions";
 
 const CATEGORIES: Record<TxType, string[]> = {
-  income: ["Gaji", "Allowance", "Business", "Gift", "Lainnya"],
+  income: ["Gaji", "Bonus", "Investasi", "Allowance", "Business", "Gift", "Lainnya"],
   expense: ["Makanan", "Transport", "Belanja", "Hiburan", "Kesehatan", "Lainnya"],
 };
 
-const monthKey = (iso: string) => iso.slice(0, 7);
 
-// â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ─────────────────────────────────────────────────────────────────────────────
 // Dashboard root
-// â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ─────────────────────────────────────────────────────────────────────────────
 
 export default function Dashboard() {
   const { theme, toggleTheme } = useTheme();
   const isMobile = useIsMobile();
-  const { transactions, archivedMonths, addTransaction, updateTransaction, removeTransaction, archiveMonth, getArchivedTransactions } = useTransactions();
+  const { transactions, archivedMonths, loading, error, addTransaction, updateTransaction, removeTransaction, archiveMonth, getArchivedTransactions } = useTransactions();
 
   const [txType, setTxType] = useState<TxType>("expense");
   const [amount, setAmount] = useState("");
@@ -138,24 +138,38 @@ export default function Dashboard() {
       <TopBar todayLabel={todayLabel} theme={theme} onToggleTheme={toggleTheme}
         onAddTx={() => { resetForm(); setShowModal(true); }} />
 
-      <main style={{ maxWidth: 1440, margin: "0 auto", padding: "20px 28px 48px" }}>
+      {error && (
+        <div style={{
+          maxWidth: 1440, margin: "0 auto", padding: "10px 28px 0",
+        }}>
+          <div style={{
+            backgroundColor: "var(--expense-bg)", border: "1px solid var(--expense)",
+            borderRadius: 10, padding: "10px 16px", fontSize: 13,
+            color: "var(--expense)", display: "flex", alignItems: "center", gap: 8,
+          }}>
+            <span>⚠️</span> {error}
+          </div>
+        </div>
+      )}
 
-        {/* Row 1 â€” 3 summary cards */}
+      <main style={{ maxWidth: 1440, margin: "0 auto", padding: "20px 28px 48px", opacity: loading ? 0.6 : 1, transition: "opacity 0.3s" }}>
+
+        {/* Row 1 — 3 summary cards */}
         <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 14, marginBottom: 16 }}>
           <SummaryCard label="Pemasukan" value={toRupiah(summary.income)}
             change={summary.prevIncome > 0
-              ? `â–² ${Math.abs(Math.round(((summary.income - summary.prevIncome) / summary.prevIncome) * 100))}%`
+              ? `${summary.income >= summary.prevIncome ? "▲" : "▼"} ${Math.abs(Math.round(((summary.income - summary.prevIncome) / summary.prevIncome) * 100))}%`
               : undefined}
             variant="income" />
           <SummaryCard label="Pengeluaran" value={toRupiah(summary.expense)}
             change={summary.prevExpense > 0
-              ? `â–² ${Math.abs(Math.round(((summary.expense - summary.prevExpense) / summary.prevExpense) * 100))}%`
+              ? `${summary.expense >= summary.prevExpense ? "▲" : "▼"} ${Math.abs(Math.round(((summary.expense - summary.prevExpense) / summary.prevExpense) * 100))}%`
               : undefined}
             variant="expense" />
           <SummaryCard label="Saldo" value={toRupiah(summary.balance)} variant="balance" />
         </div>
 
-        {/* Row 2 â€” Chart (wider) + Quick form */}
+        {/* Row 2 — Chart (wider) + Quick form */}
         <div style={{ display: "grid", gridTemplateColumns: "1fr 340px", gap: 14, marginBottom: 16, alignItems: "start" }}>
           <DailyExpenseChart transactions={transactions} theme={theme} />
           <QuickForm
@@ -169,7 +183,7 @@ export default function Dashboard() {
           />
         </div>
 
-        {/* Row 3 â€” Category + AI + History */}
+        {/* Row 3 — Category + AI + History */}
         <div style={{ display: "grid", gridTemplateColumns: "280px 1fr 1fr", gap: 14, alignItems: "start" }}>
           <ExpensesCategoryCard
             byCategory={summary.byCategory} totalExpense={summary.totalExpense}
@@ -214,9 +228,9 @@ export default function Dashboard() {
   );
 }
 
-// â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ─────────────────────────────────────────────────────────────────────────────
 // TopBar
-// â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ─────────────────────────────────────────────────────────────────────────────
 
 function TopBar({ todayLabel, theme, onToggleTheme, onAddTx }: {
   todayLabel: string; theme: "light" | "dark";
@@ -274,9 +288,9 @@ function TopBar({ todayLabel, theme, onToggleTheme, onAddTx }: {
   );
 }
 
-// â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
-// Quick Transaction Form  (matches screenshot â€” icon inputs, terracotta button)
-// â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ─────────────────────────────────────────────────────────────────────────────
+// Quick Transaction Form  (matches screenshot — icon inputs, terracotta button)
+// ─────────────────────────────────────────────────────────────────────────────
 
 function QuickForm({ txType, setTxType, amount, setAmount, category, setCategory,
   note, setNote, date, setDate, error, submit, editingId, onCancel }: {
@@ -288,7 +302,7 @@ function QuickForm({ txType, setTxType, amount, setAmount, category, setCategory
   error: string; submit: (e: React.FormEvent) => void;
   editingId: string | null; onCancel: () => void;
 }) {
-  // Input style: white bg, clean border â€” matches screenshot
+  // Input style: white bg, clean border — matches screenshot
   const inp: React.CSSProperties = {
     width: "100%", outline: "none",
     backgroundColor: "var(--card)",
@@ -333,13 +347,13 @@ function QuickForm({ txType, setTxType, amount, setAmount, category, setCategory
                 ? { backgroundColor: "var(--card)", color: t === "income" ? "var(--income)" : "var(--expense)", boxShadow: "0 1px 4px rgba(0,0,0,0.1)" }
                 : { backgroundColor: "transparent", color: "var(--text2)" }),
             }}>
-              <span style={{ fontSize: 13 }}>{t === "income" ? "â†‘" : "â†“"}</span>
+              <span style={{ fontSize: 13 }}>{t === "income" ? "→" : "←"}</span>
               {t === "income" ? "Pemasukan" : "Pengeluaran"}
             </button>
           ))}
         </div>
 
-        {/* Amount â€” "Rp 0" placeholder style */}
+        {/* Amount — "Rp 0" placeholder style */}
         <div style={{ ...inp, padding: "11px 14px", display: "flex", alignItems: "center", gap: 6 }}>
           <span style={{ fontSize: 14, color: "var(--muted)", fontWeight: 500, flexShrink: 0 }}>Rp</span>
           <input type="text" inputMode="numeric"
@@ -350,7 +364,7 @@ function QuickForm({ txType, setTxType, amount, setAmount, category, setCategory
           />
         </div>
 
-        {/* Category â€” folder icon + chevron */}
+        {/* Category — folder icon + chevron */}
         <div style={{ position: "relative" }}>
           <div style={{ position: "absolute", left: 12, top: "50%", transform: "translateY(-50%)", pointerEvents: "none", zIndex: 1 }}>
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--muted)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -369,7 +383,7 @@ function QuickForm({ txType, setTxType, amount, setAmount, category, setCategory
           </div>
         </div>
 
-        {/* Note â€” edit icon */}
+        {/* Note — edit icon */}
         <div style={{ position: "relative" }}>
           <div style={{ position: "absolute", left: 12, top: "50%", transform: "translateY(-50%)", pointerEvents: "none" }}>
             <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="var(--muted)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -382,7 +396,7 @@ function QuickForm({ txType, setTxType, amount, setAmount, category, setCategory
             style={{ ...inp, padding: "11px 14px 11px 36px", fontSize: 13 }} />
         </div>
 
-        {/* Date â€” calendar icon */}
+        {/* Date — calendar icon */}
         <div style={{ position: "relative" }}>
           <div style={{ position: "absolute", left: 12, top: "50%", transform: "translateY(-50%)", pointerEvents: "none" }}>
             <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="var(--muted)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -404,7 +418,7 @@ function QuickForm({ txType, setTxType, amount, setAmount, category, setCategory
 
         {error && <p style={{ fontSize: 11, color: "var(--expense)" }}>{error}</p>}
 
-        {/* Submit button â€” full width terracotta */}
+        {/* Submit button — full width terracotta */}
         <div style={{ display: "flex", gap: 8, marginTop: 2 }}>
           <button type="submit" style={{
             flex: 1, borderRadius: 12, padding: "13px",
@@ -430,9 +444,9 @@ function QuickForm({ txType, setTxType, amount, setAmount, category, setCategory
   );
 }
 
-// â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ─────────────────────────────────────────────────────────────────────────────
 // Transaction History Card
-// â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ─────────────────────────────────────────────────────────────────────────────
 
 function HistoryCard({ allTransactions, period, months, onPeriodChange, onEdit, onRemove, onArchive, onShowArchive, archivedMonths }: {
   allTransactions: Transaction[]; period: string;
@@ -446,12 +460,15 @@ function HistoryCard({ allTransactions, period, months, onPeriodChange, onEdit, 
   const menuRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
+    if (!openMenu) return;
     const h = (e: MouseEvent) => {
-      if (menuRef.current && !menuRef.current.contains(e.target as Node)) setOpenMenu(null);
+      if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
+        setOpenMenu(null);
+      }
     };
     document.addEventListener("mousedown", h);
     return () => document.removeEventListener("mousedown", h);
-  }, []);
+  }, [openMenu]);
 
   const rows = allTransactions
     .filter((t) => t.date.startsWith(period))
@@ -469,7 +486,7 @@ function HistoryCard({ allTransactions, period, months, onPeriodChange, onEdit, 
         padding: "14px 18px 12px", borderBottom: "1px solid var(--border)",
       }}>
         <div style={{ display: "flex", alignItems: "center", gap: 7 }}>
-          <span style={{ fontSize: 15 }}>â‰¡</span>
+          <span style={{ fontSize: 15 }}>≡</span>
           <span style={{ fontSize: 13, fontWeight: 700, color: "var(--text)" }}>Riwayat Transaksi</span>
         </div>
         <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
@@ -533,7 +550,7 @@ function HistoryCard({ allTransactions, period, months, onPeriodChange, onEdit, 
               fontSize: 12, fontWeight: 700, flexShrink: 0, fontVariantNumeric: "tabular-nums",
               color: tx.type === "income" ? "var(--income)" : "var(--expense)",
             }}>
-              {tx.type === "income" ? "+" : "âˆ’"} {toRupiah(tx.amount)}
+              {tx.type === "income" ? "+" : "−"} {toRupiah(tx.amount)}
             </span>
 
             {/* Menu */}
@@ -577,9 +594,9 @@ function HistoryCard({ allTransactions, period, months, onPeriodChange, onEdit, 
   );
 }
 
-// â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ─────────────────────────────────────────────────────────────────────────────
 // Add / Edit Modal
-// â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ─────────────────────────────────────────────────────────────────────────────
 
 function TxModal({ txType, setTxType, amount, setAmount, category, setCategory,
   note, setNote, date, setDate, error, submit, editingId, onCancel }: {
@@ -602,7 +619,7 @@ function TxModal({ txType, setTxType, amount, setAmount, category, setCategory,
       display: "flex", alignItems: "center", justifyContent: "center", padding: 16,
       backgroundColor: "rgba(0,0,0,0.5)", backdropFilter: "blur(4px)",
     }} onClick={(e) => { if (e.target === e.currentTarget) onCancel(); }}>
-      <div style={{
+      <div role="dialog" aria-modal="true" aria-label={editingId ? "Ubah Transaksi" : "Tambah Transaksi"} style={{
         width: "100%", maxWidth: 420, borderRadius: 24, padding: 28,
         backgroundColor: "var(--card)", border: "1px solid var(--border)", boxShadow: "var(--shadow-lg)",
       }}>

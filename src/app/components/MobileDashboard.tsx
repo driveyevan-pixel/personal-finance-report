@@ -14,14 +14,16 @@ import {
   fmtDate,
   toRupiah,
   useMonthlySummary,
+  monthKey,
   type Transaction,
   type TxType,
 } from "../hooks/useMonthlySummary";
 import { useTransactions } from "../hooks/useTransactions";
 import type { TransactionInput } from "../hooks/useTransactions";
 
-// â”€â”€â”€ Constants â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ─── Constants ────────────────────────────────────────────────────────────────
 
+/** Kept in sync with Dashboard.tsx — both use the same category set */
 const CATEGORIES: Record<TxType, string[]> = {
   income: ["Gaji", "Bonus", "Investasi", "Allowance", "Business", "Gift", "Lainnya"],
   expense: ["Makanan", "Transport", "Belanja", "Hiburan", "Kesehatan", "Lainnya"],
@@ -46,9 +48,7 @@ function CatIcon({ name, color }: { name: string; color: string }) {
   }
 }
 
-const monthKey = (iso: string) => iso.slice(0, 7);
-
-// Theme-aware mobile palette â€” called with current theme each render
+// Theme-aware mobile palette — called with current theme each render
 function getM(theme: "light" | "dark") {
   const dark = theme === "dark";
   return {
@@ -77,11 +77,11 @@ function getM(theme: "light" | "dark") {
 
 type Tab = "home" | "tambah" | "analisis";
 
-// â”€â”€â”€ Root â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ─── Root ─────────────────────────────────────────────────────────────────────
 
 export default function MobileDashboard() {
   const { theme, toggleTheme } = useTheme();
-  const { transactions, archivedMonths, addTransaction, updateTransaction, removeTransaction, archiveMonth, getArchivedTransactions } = useTransactions();
+  const { transactions, archivedMonths, loading, error, addTransaction, updateTransaction, removeTransaction, archiveMonth, getArchivedTransactions } = useTransactions();
   const [activeTab, setActiveTab] = useState<Tab>("home");
   const [period, setPeriod] = useState("");
   const [months, setMonths] = useState<MonthOption[]>([]);
@@ -155,14 +155,26 @@ export default function MobileDashboard() {
 
   return (
     <div style={{ minHeight: "100vh", backgroundColor: M.bg, color: M.text }}>
-      {/* â”€â”€ Scrollable page content â”€â”€ */}
-      <div style={{ paddingBottom: 96 /* pb-24 = 6rem */ }}>
+      {/* ── Scrollable page content ── */}
+      <div style={{ paddingBottom: 96 }}>
+
+        {error && (
+          <div style={{
+            margin: "12px 16px 0",
+            backgroundColor: "rgba(192,48,32,0.12)", border: `1px solid ${M.expense}`,
+            borderRadius: 10, padding: "10px 14px", fontSize: 13,
+            color: M.expense, display: "flex", alignItems: "center", gap: 8,
+          }}>
+            <span>⚠️</span> {error}
+          </div>
+        )}
 
         {activeTab === "home" && (
           <HomeTab
             theme={theme} toggleTheme={toggleTheme} todayLabel={todayLabel}
             summary={summary} transactions={transactions}
             onEdit={startEdit} onRemove={remove}
+            onViewAll={() => setActiveTab("analisis")}
           />
         )}
 
@@ -197,7 +209,7 @@ export default function MobileDashboard() {
 
       </div>
 
-      {/* â”€â”€ Bottom Nav â€” fixed, always visible â”€â”€ */}
+      {/* ── Bottom Nav — fixed, always visible ── */}
       <BottomNav activeTab={activeTab} onTabChange={switchTab} theme={theme} />
 
       {showArchive && (
@@ -212,7 +224,7 @@ export default function MobileDashboard() {
   );
 }
 
-// â”€â”€â”€ Bottom Nav â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ─── Bottom Nav ───────────────────────────────────────────────────────────────
 
 function BottomNav({ activeTab, onTabChange, theme }: {
   activeTab: Tab; onTabChange: (t: Tab) => void; theme: "light" | "dark";
@@ -292,7 +304,7 @@ function BottomNav({ activeTab, onTabChange, theme }: {
               backgroundColor: "transparent",
             }}
           >
-            {/* Icon â€” with pill bg for non-CTA active state */}
+            {/* Icon — with pill bg for non-CTA active state */}
             {isCta ? (
               icon(active)
             ) : (
@@ -317,14 +329,15 @@ function BottomNav({ activeTab, onTabChange, theme }: {
   );
 }
 
-// â”€â”€â”€ HOME tab â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ─── HOME tab ─────────────────────────────────────────────────────────────────
 
 type SummaryShape = ReturnType<typeof useMonthlySummary>;
 
-function HomeTab({ theme, toggleTheme, todayLabel, summary, transactions, onEdit, onRemove }: {
+function HomeTab({ theme, toggleTheme, todayLabel, summary, transactions, onEdit, onRemove, onViewAll }: {
   theme: "light" | "dark"; toggleTheme: () => void; todayLabel: string;
   summary: SummaryShape; transactions: Transaction[];
   onEdit: (tx: Transaction) => void; onRemove: (id: string) => void;
+  onViewAll: () => void;
 }) {
   const M = getM(theme);
   return (
@@ -363,25 +376,25 @@ function HomeTab({ theme, toggleTheme, todayLabel, summary, transactions, onEdit
 
       <div style={{ padding: "0 16px" }}>
 
-        {/* Summary cards â€” 2 col */}
+        {/* Summary cards — 2 col */}
         <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10, marginBottom: 10 }}>
           <MiniCard theme={theme}
             label="Pemasukan" value={toRupiah(summary.income)}
             change={summary.prevIncome > 0
-              ? `â–² ${Math.abs(Math.round(((summary.income - summary.prevIncome) / summary.prevIncome) * 100))}%`
+              ? `${summary.income >= summary.prevIncome ? "▲" : "▼"} ${Math.abs(Math.round(((summary.income - summary.prevIncome) / summary.prevIncome) * 100))}%`
               : undefined}
             variant="income"
           />
           <MiniCard theme={theme}
             label="Pengeluaran" value={toRupiah(summary.expense)}
             change={summary.prevExpense > 0
-              ? `â–² ${Math.abs(Math.round(((summary.expense - summary.prevExpense) / summary.prevExpense) * 100))}%`
+              ? `${summary.expense >= summary.prevExpense ? "▲" : "▼"} ${Math.abs(Math.round(((summary.expense - summary.prevExpense) / summary.prevExpense) * 100))}%`
               : undefined}
             variant="expense"
           />
         </div>
 
-        {/* Saldo card â€” dark brown */}
+        {/* Saldo card — dark brown */}
         <BalanceCard theme={theme} value={toRupiah(summary.balance)} />
 
         {/* Chart */}
@@ -393,7 +406,11 @@ function HomeTab({ theme, toggleTheme, todayLabel, summary, transactions, onEdit
         <div style={{ marginTop: 20 }}>
           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 12 }}>
             <span style={{ fontSize: 15, fontWeight: 700, color: M.text }}>Transaksi Terbaru</span>
-            <span style={{ fontSize: 12, color: M.accent, fontWeight: 600 }}>Lihat Semua â†’</span>
+            <span style={{ fontSize: 12, color: M.accent, fontWeight: 600, cursor: "pointer" }}
+              onClick={onViewAll} role="button" tabIndex={0}
+              onKeyDown={(e) => e.key === "Enter" && onViewAll()}>
+              Lihat Semua →
+            </span>
           </div>
           {summary.recent.length === 0 ? (
             <div style={{
@@ -413,7 +430,7 @@ function HomeTab({ theme, toggleTheme, todayLabel, summary, transactions, onEdit
   );
 }
 
-// â”€â”€â”€ Mini summary card â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ─── Mini summary card ────────────────────────────────────────────────────────
 
 function MiniCard({ label, value, change, variant, theme }: {
   label: string; value: string; change?: string; variant: "income" | "expense"; theme: "light" | "dark";
@@ -453,7 +470,7 @@ function MiniCard({ label, value, change, variant, theme }: {
   );
 }
 
-// â”€â”€â”€ Balance card â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ─── Balance card ─────────────────────────────────────────────────────────────
 
 function BalanceCard({ value, theme }: { value: string; theme: "light" | "dark" }) {
   const M = getM(theme);
@@ -478,16 +495,11 @@ function BalanceCard({ value, theme }: { value: string; theme: "light" | "dark" 
         <p style={{ fontSize: 11, color: "rgba(255,255,255,0.6)", marginBottom: 3 }}>Saldo</p>
         <p style={{ fontSize: 22, fontWeight: 700, color: M.balanceFg, fontVariantNumeric: "tabular-nums", lineHeight: 1.1 }}>{value}</p>
       </div>
-      <span style={{
-        fontSize: 11, fontWeight: 600,
-        color: "rgba(255,255,255,0.9)", backgroundColor: "rgba(255,255,255,0.15)",
-        padding: "4px 10px", borderRadius: 99,
-      }}>â†‘ 4%</span>
     </div>
   );
 }
 
-// â”€â”€â”€ Transaction row â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ─── Transaction row ──────────────────────────────────────────────────────────
 
 function TxRow({ tx, onEdit, onRemove, theme }: {
   tx: Transaction; onEdit: (tx: Transaction) => void; onRemove: (id: string) => void; theme: "light" | "dark";
@@ -508,7 +520,7 @@ function TxRow({ tx, onEdit, onRemove, theme }: {
         fontSize: 13, fontWeight: 700, fontVariantNumeric: "tabular-nums", flexShrink: 0,
         color: tx.type === "income" ? M.income : M.expense,
       }}>
-        {tx.type === "income" ? "+" : "âˆ’"}{toRupiah(tx.amount)}
+        {tx.type === "income" ? "+" : "−"}{toRupiah(tx.amount)}
       </span>
       <button type="button" onClick={() => onEdit(tx)} style={{
         fontSize: 11, padding: "4px 8px", borderRadius: 7, flexShrink: 0,
@@ -524,7 +536,7 @@ function TxRow({ tx, onEdit, onRemove, theme }: {
   );
 }
 
-// â”€â”€â”€ TAMBAH tab â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ─── TAMBAH tab ───────────────────────────────────────────────────────────────
 
 function TambahTab({ txType, setTxType, amount, setAmount, category, setCategory,
   note, setNote, date, setDate, error, submit, editingId, onCancel, theme }: {
@@ -581,7 +593,7 @@ function TambahTab({ txType, setTxType, amount, setAmount, category, setCategory
 
       <form onSubmit={submit} style={{ padding: "0 16px", display: "flex", flexDirection: "column", gap: 12 }}>
 
-        {/* Type toggle â€” 2 big buttons */}
+        {/* Type toggle — 2 big buttons */}
         <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
           {(["income", "expense"] as TxType[]).map((t) => {
             const active = txType === t;
@@ -736,7 +748,7 @@ function TambahTab({ txType, setTxType, amount, setAmount, category, setCategory
   );
 }
 
-// â”€â”€â”€ ANALISIS tab â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ─── ANALISIS tab ─────────────────────────────────────────────────────────────
 
 function AnalisisTab({ theme, period, months, setPeriod, summary, transactions, onEdit, onRemove, archivedMonths, onArchive, onShowArchive }: {
   theme: "light" | "dark"; period: string; months: MonthOption[];
@@ -860,7 +872,7 @@ function MobileArchiveModal({ archivedMonths, getArchivedTransactions, onClose, 
           </svg>
         </button>
         <span style={{ fontSize: 16, fontWeight: 700, color: M.text }}>
-          {selectedMonth ? fmtMonthM(selectedMonth) : "&#x1F4E6; Arsip Transaksi"}
+          {selectedMonth ? fmtMonthM(selectedMonth) : "📦 Arsip Transaksi"}
         </span>
         <button type="button" onClick={onClose} style={{
           width: 34, height: 34, borderRadius: 99, border: `1px solid ${M.border}`,

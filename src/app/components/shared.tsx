@@ -12,8 +12,8 @@ import {
   Pie,
   Cell as PieCell,
 } from "recharts";
-import { TrendingUp, TrendingDown, CalendarDays } from "lucide-react";
-import { toRupiah, fmtDate } from "../hooks/useMonthlySummary";
+import { TrendingUp, TrendingDown } from "lucide-react";
+import { toRupiah } from "../hooks/useMonthlySummary";
 import type { Transaction } from "../hooks/useMonthlySummary";
 import { useDailyExpenseChart, type ChartRange } from "../hooks/useDailyExpenseChart";
 
@@ -524,90 +524,7 @@ export function DailyExpenseChart({
   );
 }
 
-// ─── CashFlowCard (compact, no oversized gauge) ───────────────────────────────
 
-export function CashFlowCard({
-  balance,
-  income,
-  expense,
-}: {
-  balance: number;
-  income: number;
-  expense?: number;
-}) {
-  const exp = expense ?? 0;
-  const savingRate = income > 0 ? Math.round((balance / income) * 100) : 0;
-  const expensePct = income > 0 ? Math.min(Math.round((exp / income) * 100), 100) : 0;
-
-  return (
-    <div
-      className="rounded-2xl p-5"
-      style={{
-        backgroundColor: "var(--card)",
-        border: "1px solid var(--border)",
-        boxShadow: "var(--shadow-sm)",
-      }}
-    >
-      <div className="flex items-center justify-between mb-4">
-        <span className="text-sm font-semibold" style={{ color: "var(--text)" }}>Cash Flow</span>
-        <span
-          className="text-xs rounded-full px-2.5 py-1 font-medium"
-          style={{ backgroundColor: "var(--surface)", color: "var(--muted)" }}
-        >
-          Bulan ini
-        </span>
-      </div>
-
-      {/* Big balance */}
-      <div className="mb-4">
-        <p className="text-xs" style={{ color: "var(--muted)" }}>Saldo tersisa</p>
-        <p
-          className="text-3xl font-bold tabular-nums mt-1"
-          style={{ color: balance >= 0 ? "var(--income)" : "var(--expense)" }}
-        >
-          {toRupiah(balance)}
-        </p>
-        {income > 0 && (
-          <p className="text-xs mt-1" style={{ color: "var(--muted)" }}>
-            {savingRate}% dari pemasukan tersisa
-          </p>
-        )}
-      </div>
-
-      {/* Income vs expense bars */}
-      <div className="space-y-3">
-        <div>
-          <div className="flex justify-between text-xs mb-1.5">
-            <span style={{ color: "var(--muted)" }}>Pemasukan</span>
-            <span className="tabular-nums font-medium" style={{ color: "var(--income)" }}>
-              {toRupiah(income)}
-            </span>
-          </div>
-          <div className="h-2 rounded-full overflow-hidden" style={{ backgroundColor: "var(--surface)" }}>
-            <div
-              className="h-full rounded-full transition-all duration-700"
-              style={{ width: "100%", backgroundColor: "var(--income)" }}
-            />
-          </div>
-        </div>
-        <div>
-          <div className="flex justify-between text-xs mb-1.5">
-            <span style={{ color: "var(--muted)" }}>Pengeluaran</span>
-            <span className="tabular-nums font-medium" style={{ color: "var(--expense)" }}>
-              {toRupiah(exp)}
-            </span>
-          </div>
-          <div className="h-2 rounded-full overflow-hidden" style={{ backgroundColor: "var(--surface)" }}>
-            <div
-              className="h-full rounded-full transition-all duration-700"
-              style={{ width: `${expensePct}%`, backgroundColor: "var(--expense)" }}
-            />
-          </div>
-        </div>
-      </div>
-    </div>
-  );
-}
 
 // ─── ExpensesCategoryCard ─────────────────────────────────────────────────────
 
@@ -715,68 +632,4 @@ export function ExpensesCategoryCard({
   );
 }
 
-// ─── TransactionListItem ──────────────────────────────────────────────────────
 
-export function TransactionListItem({
-  tx,
-  dark,
-  onEdit,
-  onRemove,
-}: {
-  tx: Transaction;
-  dark?: boolean;
-  onEdit?: (tx: Transaction) => void;
-  onRemove?: (id: string) => void;
-}) {
-  return (
-    <div
-      className="flex items-center justify-between gap-3 px-4 py-3 rounded-2xl"
-      style={{
-        backgroundColor: "var(--card)",
-        border: "1px solid var(--border)",
-        boxShadow: "var(--shadow-sm)",
-      }}
-    >
-      <div className="flex items-center gap-3 min-w-0 flex-1">
-        <CategoryBadge cat={tx.category} dark={dark} />
-        <div className="min-w-0">
-          <p className="text-xs font-medium truncate" style={{ color: "var(--text)" }}>
-            {tx.note || tx.category}
-          </p>
-          <p className="text-xs flex items-center gap-1 mt-0.5" style={{ color: "var(--muted)" }}>
-            <CalendarDays className="h-3 w-3 flex-shrink-0" />
-            {fmtDate(tx.date)}
-          </p>
-        </div>
-      </div>
-      <div className="flex items-center gap-2 flex-shrink-0">
-        <span
-          className="text-sm font-semibold tabular-nums"
-          style={{ color: tx.type === "income" ? "var(--income)" : "var(--expense)" }}
-        >
-          {tx.type === "income" ? "+" : "−"}{toRupiah(tx.amount)}
-        </span>
-        {onEdit && (
-          <button
-            type="button"
-            onClick={() => onEdit(tx)}
-            className="text-xs px-2 py-1 rounded-lg"
-            style={{ color: "var(--muted)", backgroundColor: "var(--surface)" }}
-          >
-            Edit
-          </button>
-        )}
-        {onRemove && (
-          <button
-            type="button"
-            onClick={() => onRemove(tx.id)}
-            className="text-xs px-2 py-1 rounded-lg"
-            style={{ color: "var(--expense)", backgroundColor: "var(--surface)" }}
-          >
-            Hapus
-          </button>
-        )}
-      </div>
-    </div>
-  );
-}

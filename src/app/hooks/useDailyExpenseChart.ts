@@ -3,7 +3,8 @@ import type { Transaction } from "./useMonthlySummary";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
-export type ChartRange = "7d" | "30d" | "month" | "custom";
+/** "month" kept in type for forward-compat but not shown in UI range pills */
+export type ChartRange = "7d" | "30d" | "custom";
 
 export interface DailyPoint {
   date: string;        // "YYYY-MM-DD"
@@ -41,7 +42,6 @@ function shortLabel(iso: string): string {
 }
 
 function fullLabel(iso: string): string {
-  // Avoid timezone issues by parsing as local midnight
   const [y, m, d] = iso.split("-").map(Number);
   const date = new Date(y, m - 1, d);
   return date.toLocaleDateString("id-ID", {
@@ -62,17 +62,17 @@ function addDays(iso: string, n: number): string {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
 }
 
-/** Start of month of a given ISO date */
-function startOfMonth(iso: string): string {
-  return iso.slice(0, 8) + "01";
-}
-
-/** All dates from `from` to `to` inclusive */
+/** All dates from `from` to `to` inclusive, capped at 366 days to prevent hangs */
 function dateRange(from: string, to: string): string[] {
   if (!from || !to || from > to) return [];
   const out: string[] = [];
   let cur = from;
-  while (cur <= to) { out.push(cur); cur = addDays(cur, 1); }
+  let safety = 0;
+  while (cur <= to && safety < 366) {
+    out.push(cur);
+    cur = addDays(cur, 1);
+    safety++;
+  }
   return out;
 }
 
@@ -101,7 +101,6 @@ function buildPoints(txs: Transaction[], from: string, to: string): DailyPoint[]
 export function useDailyExpenseChart(transactions: Transaction[]): DailyChartResult {
   const [range, setRange] = useState<ChartRange>("7d");
 
-  // SSR-safe: start with empty strings, populate after mount
   const [customFrom, setCustomFrom] = useState("");
   const [customTo, setCustomTo]     = useState("");
   const [todayStr, setTodayStr]     = useState("");
@@ -116,11 +115,9 @@ export function useDailyExpenseChart(transactions: Transaction[]): DailyChartRes
   /* eslint-enable react-hooks/set-state-in-effect */
 
   const { fromDate, toDate } = useMemo(() => {
-    // Before mount todayStr is empty — return empty range so points = []
     if (!todayStr) return { fromDate: "", toDate: "" };
-    if (range === "7d")    return { fromDate: addDays(todayStr, -6),  toDate: todayStr };
-    if (range === "30d")   return { fromDate: addDays(todayStr, -29), toDate: todayStr };
-    if (range === "month") return { fromDate: startOfMonth(todayStr), toDate: todayStr };
+    if (range === "7d")  return { fromDate: addDays(todayStr, -6),  toDate: todayStr };
+    if (range === "30d") return { fromDate: addDays(todayStr, -29), toDate: todayStr };
     if (!customFrom || !customTo) return { fromDate: "", toDate: "" };
     const [a, b] = customFrom <= customTo
       ? [customFrom, customTo]
@@ -138,7 +135,6 @@ export function useDailyExpenseChart(transactions: Transaction[]): DailyChartRes
     [points],
   );
 
-  // Previous period — same length, immediately before fromDate
   const prevTotalExpense = useMemo(() => {
     if (!fromDate || !toDate) return 0;
     const len = dateRange(fromDate, toDate).length;
